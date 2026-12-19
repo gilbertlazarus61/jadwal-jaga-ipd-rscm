@@ -68,7 +68,7 @@ async function start(){
     const senior=i=>line(pos[i],[[r[i]]],'',data.notes[id+'/'+i]);
     const junior=(name,pattern,extra)=>line(name,Object.entries(r.j).sort().flatMap(([code,arr])=>pattern.test(code)?arr.map(k=>[k,code]):[]),extra);
     const team=(title,indices,sub)=>'<div class="team"><h3>'+title+'</h3>'+indices.map(senior).join('')+'<div class="sub">'+sub+'</div></div>';
-    const cow=/^(B|R\d|TG)/.test(role||'')||role?.startsWith('IGD');
+    const cow=/^(B|R(?:\d|$)|TG)/.test(role||'')||role?.startsWith('IGD');
     return '<article id="d'+id+'"><div class="head"><h2>'+full(id)+'</h2>'+(isToday?'<span class="tag">Hari ini</span>':'')+(role?'<span class="tag">Saya · '+esc(role)+'</span>':'')+'<span class="time">'+times[id.at(-1)]+' WIB</span></div><div class="grid">'+
       team('Bangsal',[0,1,2,3,4,5,6,7],junior('Ikutan Ruang 5',/^7A$/,'7A · Zona A')+junior('Ikutan Ruang 6',/^7C$/,'7C · Zona C')+junior('Ikutan Ruang 7/8',/^7B$/,'7B · Zona B'))+
       team('IGD',[...(cow?[0]:[]),8,9,10,11,12,13,14],junior('Ikutan IGD R',/^R/,'Resus')+junior('Ikutan IGD B',/^B/,'Boarding')+(Object.keys(r.j).some(k=>k.startsWith('TG'))?junior('Ikutan TG',/^TG/,'Zona A/B/C'):''))+
@@ -110,7 +110,7 @@ async function start(){
   $('query').oninput=()=>render();
   input.value=selected?label(selected):'';
   function suggest(){
-    const q=clean(input.value);
+    const q=selected&&input.value===label(selected)?'':clean(input.value);
     $('names').innerHTML=index.filter(r=>!q||r.slice(1).some(s=>s.includes(q))).map(([k])=>'<option value="'+esc(label(k))+'">'+esc(p[k][1])+'</option>').join('');
   }
   input.oninput=()=>{
@@ -119,7 +119,7 @@ async function start(){
     localStorage.ipdMe=selected;
     only=false;suggest();render(active);
   };
-  input.onchange=()=>{if(selected)input.value=label(selected)};
+  input.onblur=()=>{if(selected)input.value=label(selected)};
   input.onfocus=()=>{input.select();suggest()};
   $('refs').innerHTML=sources.map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label)+' ↗</a>').join('');
   $('sync').textContent='Jadwal diperiksa '+stamp(data.checked)+' · Kontak diperiksa '+stamp(data.contactsAt)+' · '+Object.keys(rows).length+' shift';

@@ -10,7 +10,7 @@ on:
         default: semua
         description: Data yang diperbarui
   schedule:
-    - cron: '3 17,11 * * *'
+    - cron: '3 11,17 * * *'
     - cron: '4 2 * * 0'
 permissions:
   contents: write
