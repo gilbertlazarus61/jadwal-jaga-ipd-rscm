@@ -2,7 +2,11 @@
 
 [Buka jadwal](https://gilbertlazarus61.github.io/jadwal-jaga-ipd-rscm/) · [Jalankan pembaruan](https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm/actions/workflows/jadwal.yml) · [Rekap Dika](https://docs.google.com/spreadsheets/d/1G0PU1abu2qhmv1uKy1GxeokDfMCoDpLZ7zl-8lkm3M8/edit?gid=1464291927)
 
-Ketik panggilan di **Nama di pesan**, misalnya Gil. Pilih angkatan bila ada nama sama. Pilihan tersimpan di browser. Titik pada tanggal menandai jadwal pribadi. WA membuka draf dengan sapaan dan lokasi sesuai shift. Periksa draf sebelum mengirim. Nomor ganda atau tidak valid tidak diberi tombol WA. Website dan isi GitHub bersifat publik.
+Ketik panggilan di **Saya**, misalnya Gil. Pilih angkatan bila ada nama sama. Kolom **Nama di Pesan** mengikuti panggilan saat identitas berubah dan bisa diedit bebas. Nama pengirim tidak mengubah pilihan shift. Pilihan tersimpan di browser. Hijau tua menandai shift pribadi, kuning menandai hasil pencarian, dan kartu lebih gelap berarti shift sudah berakhir menurut WIB.
+
+Penomoran di website mengikuti lokasi. IGD 7 · B memakai Boarding (kolom E Tahap 1 dan R pada rekap lama). IGD 8 · R memakai Resus (kolom D Tahap 1 dan Q pada rekap lama). Kolom asli tetap mengikuti penomoran lama. COW yang sama muncul di kedua kolom untuk setiap shift. Tautan rekap dan COW disembunyikan di footer, keduanya tetap digunakan saat sinkronisasi.
+
+ Titik pada tanggal menandai jadwal pribadi. WA membuka draf dengan sapaan dan lokasi sesuai shift. Periksa draf sebelum mengirim. Nomor ganda atau tidak valid tidak diberi tombol WA. Website dan isi GitHub bersifat publik.
 
 ## Pembaruan
 
