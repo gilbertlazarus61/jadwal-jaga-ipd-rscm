@@ -1,13 +1,37 @@
-name: Periksa akses sumber
-on: push
+name: Jadwal IPD
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [semua, jadwal, kontak, deploy]
+        default: semua
+        description: Data yang diperbarui
+  schedule:
+    - cron: '3 17,11 * * *'
+    - cron: '4 2 * * 0'
 permissions:
-  contents: read
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: ipd-pages
+  cancel-in-progress: false
 jobs:
-  test:
+  publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node sync.mjs
+      - run: node sync.mjs semua
+      - run: node -e "const d=require('./data.json'); console.log(d.warnings, d.changes.length, Object.keys(d.notes).length)"
