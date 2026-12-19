@@ -1,3 +1,4 @@
+history.scrollRestoration='manual';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const clean=s=>s.trim().toLowerCase().replace(/^(bang|mba|mbak|abang)\s+/,'').replace(/\s+/g,' ');
@@ -16,7 +17,7 @@ function theme(dark){
 theme(localStorage.ipdTheme?localStorage.ipdTheme==='dark':matchMedia('(prefers-color-scheme: dark)').matches);
 $('theme').onclick=()=>{theme(!document.documentElement.classList.contains('dark'));localStorage.ipdTheme=document.documentElement.classList.contains('dark')?'dark':'light'};
 async function get(name){
-  const r=await fetch(name+'.json',{cache:'no-cache'});
+  const r=await fetch(name+'.json?v='+new URL(import.meta.url).searchParams.get('v'),{cache:'no-cache'});
   if(!r.ok)throw Error(name);
   return r.json();
 }
@@ -63,7 +64,7 @@ async function start(){
         if(!p[k])return '—';
         const [nick,fullName,year]=p[k];
         return '<div class="person"><div class="info"><b>'+esc(nick)+'</b> '+(code?'<small style="display:inline">'+esc(code)+'</small>':'')+(selected===k?' <span class="me">Saya</span>':'')+'<small>'+esc(fullName)+' · '+esc(year)+'</small>'+(note?'<em>'+esc(note)+'</em>':'')+'</div>'+wa(k,id,role)+'</div>';
-      }).join('')||'—')+'</div></div>';
+      }).join('')||'<small>Belum tercantum</small>')+'</div></div>';
     }
     const senior=i=>line(pos[i],[[r[i]]],'',data.notes[id+'/'+i]);
     const junior=(name,pattern,extra)=>line(name,Object.entries(r.j).sort().flatMap(([code,arr])=>pattern.test(code)?arr.map(k=>[k,code]):[]),extra);
