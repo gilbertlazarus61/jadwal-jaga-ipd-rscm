@@ -88,9 +88,14 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
     }else if(candidates.length===1)return candidates[0];
     warnings.push('Periksa nama '+s+' (sumber '+i+')');return '?'+s;
   }
+  // Labels in the recap often omit the year. December rolls over to January.
+  let recapYear=year, previousMonth=0;
   for(const row of t[0].slice(2)){
-    const d=date(row[0],year);
+    let d=date(row[0],recapYear);
     if(!d)continue;
+    if(previousMonth===12&&d.slice(5,7)==='01')d=date(row[0],recapYear+1);
+    previousMonth=Number(d.slice(5,7));
+    recapYear=Number(d.slice(0,4));
     const id=d+(/pagi/i.test(row[1])?'P':/malam/i.test(row[1])?'M':'W');
     if(rows[id])throw Error('Shift ganda '+id);
     rows[id]={}; manual[id]=[]; official[id]=[];
@@ -101,6 +106,12 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
       manual[id][j]=!cell?'':norm(name)==='aleksandertryutomo'?'aleksandertryhutomo':lookup(name||cell.split('\n')[0],0);
     }
   }
+  const recap=Object.keys(rows).sort();
+  if(!recap.length)throw Error('Rekap jadwal tidak tersedia');
+  const lastDay=recap.at(-1).slice(0,10);
+  // Extend the recap using dates and shifts in the official senior rosters.
+  // Prefer a two-shift day if a source only lists one of the two shifts.
+  const extra=new Map();
   for(const [i,[col,map]] of Object.entries(mapping)){
     if(!t[i])continue;
     const groups={};
@@ -111,9 +122,23 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
     }
     for(const [d,list] of Object.entries(groups))list.forEach((r,k)=>{
       const id=d+(list.length===1?'W':k?'M':'P');
-      if(!rows[id]||list.length>2)return;
+      if(list.length>2)return;
+      if(!rows[id]){
+        if(d<=lastDay||(+i===6&&!official[id]))return;
+        if(!extra.has(d))extra.set(d,new Set());
+        extra.get(d).add(id);
+        official[id]??=[];
+      }
       for(const [c,j] of Object.entries(map))official[id][j]=lookup(r[c],+i);
     });
+  }
+  for(const d of [...extra.keys()].sort()){
+    const ids=extra.get(d);
+    if(ids.has(d+'P')){ids.delete(d+'W');delete official[d+'W']}
+    for(const id of ids){
+      rows[id]={};
+      manual[id]=Array(15).fill('');
+    }
   }
   // Junior grid: month headers span the columns; a P/M suffix distinguishes shifts.
   let mo=0,yr=year;
@@ -147,12 +172,11 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
       if(pinned)locks[key]=true;
       const v=pinned?m:o||m||'';
       if(v.startsWith('?'))throw Error('Cek identitas '+id+' '+positions[j]+' '+v);
-      if(before&&before[j]&&!v)throw Error('Posisi hilang '+id+' '+positions[j]);
+      if(before&&before[j]&&!v)warnings.push('Belum ada data '+id+' '+positions[j]);
       out[j]=v;
       if(before&&before[j]!==v)changes.push([id,positions[j],label(before[j]),label(v),notes[key]||'']);
     }
-    if(!junior[id]||!Object.keys(junior[id]).length)throw Error('Jadwal junior kosong '+id);
-    out.j=junior[id];
+    out.j=junior[id]||{};
     if(Object.values(out.j).flat().some(k=>k.startsWith('?')))throw Error('Cek nama junior '+id);
     if(before)for(const pos of new Set([...Object.keys(before.j),...Object.keys(out.j)])){
       const names=a=>(a[pos]||[]).map(label).sort().join(', ')||'–';
@@ -162,7 +186,7 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
   if(!Object.keys(rows).length||Object.keys(rows).length<Object.keys(prev.rows||{}).length*.9)throw Error('Rentang jadwal tidak lengkap');
   const day=stamp=>new Date(Date.parse(stamp)+25200000).toISOString().slice(0,10);
   const swaps=changes.filter(c=>c[4]);
-  return {rows,manual,locks,notes,checked:now,updated:changes.length?now:prev.updated||now,
+  return {rows,manual,locks,notes,checked:now,updated:(changes.length||Object.keys(rows).some(id=>!prev.rows?.[id]))?now:prev.updated||now,
     changes:changes.length?changes:prev.changes||[],day:day(now),swaps:[...(prev.day===day(now)?prev.swaps:[]),...swaps],warnings:[...new Set(warnings)]};
 }
 

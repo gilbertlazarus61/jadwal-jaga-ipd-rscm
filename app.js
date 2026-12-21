@@ -97,10 +97,10 @@ async function start(){
       const mine=selected&&people.some(([k])=>k===selected);
       const found=people.some(([k,code])=>matches(code||name,k));
       return '<div class="row '+(mine?'mine ':'')+(found?'hit':'')+'"><div class="pos">'+esc(show(name))+'<small>'+esc(extra)+'</small></div><div class="people">'+(people.map(([k,code])=>{
-        if(!p[k])return '—';
+        if(!p[k])return '<i>Belum ada data</i>';
         const [nick,fullName,year]=p[k];
         return '<div class="person"><div class="info"><b>'+esc(nick)+'</b> '+(code?'<small style="display:inline">'+esc(code)+'</small>':'')+(selected===k?' <span class="me">Saya</span>':'')+'<small>'+esc(fullName)+' · '+esc(year)+'</small>'+(note?'<em>'+esc(note)+'</em>':'')+'</div>'+wa(k,id,role)+'</div>';
-      }).join('')||'<i>Kosong</i>')+'</div></div>';
+      }).join('')||'<i>Tidak ada</i>')+'</div></div>';
     }
     const senior=i=>line(pos[i],[[r[i]]],unit[pos[i]]||'',data.notes[id+'/'+i]);
     const junior=(name,pattern,extra)=>line(name,Object.entries(r.j).sort().flatMap(([code,arr])=>pattern.test(code)?arr.map(k=>[k,code]):[]),extra);
