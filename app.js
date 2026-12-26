@@ -174,7 +174,7 @@ async function start(){
   };
   input.onblur=()=>{if(selected)input.value=label(selected)};
   input.onfocus=()=>{input.select();suggest()};
-  const footer=[[2,'Jaga 1'],[3,'Jaga 2'],[4,'Jaga 3'],[7,'Jaga IMET'],[5,'Tahap 1'],[1,'Jaga Ikutan'],[8,'Kontak & Panggilan']];
+  const footer=[[6, 'CoW'],[2,'Jaga 1'],[3,'Jaga 2'],[4,'Jaga 3'],[7,'Jaga IMET'],[5,'Tahap 1'],[1,'Jaga Ikutan'],[8,'Kontak & Panggilan']];
   const renderRefs=()=>$('refs').innerHTML=footer.map(([i,title])=>'<a href="'+esc(sources[i].url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' ↗</a>').join('');
   renderRefs();
   $('sync').textContent='Jadwal diperiksa '+stamp(data.checked)+' · Kontak diperiksa '+stamp(data.contactsAt)+' · '+Object.keys(rows).length+' shift';
