@@ -10,8 +10,8 @@ const full=id=>fmt(id.slice(0,10),{weekday:'long',day:'numeric',month:'long',yea
 const times={W:'14.00–07.00',P:'Pagi 07.00–19.00',M:'Malam 19.00–07.00'};
 const pos=['COW','Ruang 1','Ruang 2','Ruang 3','Ruang 5','Ruang 6','Ruang 7','Ruang 8','IGD 1','IGD 2R','IGD 2B','IGD 3','IGD 4','IGD 7','IGD 8'];
 // Upstream columns 13 and 14 are Resus and Boarding respectively.
-// Keep the roster and exchange keys intact, translate numbering at display time.
-const displayRole={'Ruang 5':'Ruang 5 · Zona A','Ruang 6':'Ruang 6 · Zona C','Ruang 7':'Ruang 7 · Zona B','Ruang 8':'Ruang 8 · Zona B','IGD 7':'IGD 8 · R','IGD 8':'IGD 7 · B'};
+// Keep roster and exchange keys intact; display the corresponding IGD unit.
+const displayRole={'Ruang 5':'Ruang 5 · Zona A','Ruang 6':'Ruang 6 · Zona C','Ruang 7':'Ruang 7 · Zona B','Ruang 8':'Ruang 8 · Zona B','IGD 7':'IGD 7 · R','IGD 8':'IGD 8 · B'};
 const unit={'IGD 7':'Resus','IGD 8':'Boarding'};
 const show=role=>displayRole[role]||role;
 const juniorRoles={'7A':'Ikutan Ruang 5 Zona A','7B':'Ikutan Ruang 7/8 Zona B','7C':'Ikutan Ruang 6 Zona C'};
@@ -109,7 +109,7 @@ async function start(){
     const team=(title,indices,sub)=>'<div class="team"><h3>'+title+'</h3>'+indices.map(senior).join('')+'<div class="sub">'+sub+'</div></div>';
     return '<article class="'+(elapsed(id)?'past':'')+'" id="d'+id+'"><div class="head"><h2>'+full(id)+'</h2>'+(isToday?'<span class="tag">Hari ini</span>':'')+(elapsed(id)?'<span class="done">Selesai</span>':'')+(role?'<span class="tag personal">Saya · '+esc(show(role))+'</span>':'')+'<span class="time">'+times[id.at(-1)]+' WIB</span></div><div class="grid">'+
       team('Bangsal',[0,1,2,3,4,5,6,7],junior('Ikutan Ruang 5',/^7A$/,'7A · Zona A')+junior('Ikutan Ruang 6',/^7C$/,'7C · Zona C')+junior('Ikutan Ruang 7/8',/^7B$/,'7B · Zona B'))+
-      team('IGD',[0,8,9,10,11,12,14,13],junior('Ikutan IGD R',/^R/,'Resus')+junior('Ikutan IGD B',/^B/,'Boarding')+(Object.keys(r.j).some(k=>k.startsWith('TG'))?junior('Ikutan TG',/^TG/,'Zona A/B/C'):''))+
+      team('IGD',[0,8,9,10,11,12,13,14],junior('Ikutan IGD R',/^R/,'Resus')+junior('Ikutan IGD B',/^B/,'Boarding')+(Object.keys(r.j).some(k=>k.startsWith('TG'))?junior('Ikutan TG',/^TG/,'Zona A/B/C'):''))+
       '</div></article>';
   }
   function mark(id){
