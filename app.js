@@ -38,6 +38,7 @@ async function get(name){
   if(!r.ok)throw Error(name);
   return r.json();
 }
+const isAdmin=/\/admin\/?(?:index\.html)?$/.test(location.pathname);
 async function start(){
   const [data,{sources}]=await Promise.all([get('data'),get('sources')]);
   const {p,rows}=data,keys=Object.keys(p),list=$('list'),rail=$('rail'),input=$('me');
@@ -96,7 +97,8 @@ async function start(){
     function line(name,people,extra='',note=''){
       const mine=selected&&people.some(([k])=>k===selected);
       const found=people.some(([k,code])=>matches(code||name,k));
-      return '<div class="row '+(mine?'mine ':'')+(found?'hit':'')+'"><div class="pos">'+esc(show(name))+'<small>'+esc(extra)+'</small></div><div class="people">'+(people.map(([k,code])=>{
+      const adminAttr=isAdmin?' tabindex="0" data-edit="'+esc(pos.includes(name)?pos.indexOf(name):name)+'"':'';
+      return '<div'+adminAttr+' class="row '+(mine?'mine ':'')+(found?'hit':'')+'"><div class="pos">'+esc(show(name))+'<small>'+esc(extra)+'</small></div><div class="people">'+(people.map(([k,code])=>{
         if(!p[k])return '<i>Belum ada data</i>';
         const [nick,fullName,year]=p[k];
         return '<div class="person"><div class="info"><b>'+esc(nick)+'</b> '+(code?'<small style="display:inline">'+esc(code)+'</small>':'')+(selected===k?' <span class="me">Saya</span>':'')+'<small>'+esc(fullName)+' · '+esc(year)+'</small>'+(note?'<em>'+esc(note)+'</em>':'')+'</div>'+wa(k,id,role)+'</div>';
@@ -176,5 +178,11 @@ async function start(){
   $('refs').innerHTML=footer.map(([i,title])=>'<a href="'+esc(sources[i].url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' ↗</a>').join('');
   $('sync').textContent='Jadwal diperiksa '+stamp(data.checked)+' · Kontak diperiksa '+stamp(data.contactsAt)+' · '+Object.keys(rows).length+' shift';
   suggest();announce();tick();setInterval(tick,1000);render();
+  if(isAdmin){
+    const moduleUrl=new URL('admin.js',import.meta.url);
+    moduleUrl.search=new URL(import.meta.url).search;
+    const {setup}=await import(moduleUrl.href);
+    setup({data,sources,pos,show,full,times,waUrl,assignment});
+  }
 }
 start().catch(e=>{console.error(e);$('list').textContent='Jadwal gagal dimuat. Silakan muat ulang halaman.'});

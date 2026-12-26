@@ -100,3 +100,19 @@ article.past .team:nth-child(2) h3{background:#c3d0e1}
   .pos{width:84px}
   .fields input::placeholder{font-size:13px}
 }
+
+[data-edit]{cursor:pointer}
+[data-edit]:hover,[data-edit]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sheetButton,.applyEdit{background:#a4efd6;color:#104946;border:none}
+.adminStrip,.adminActions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.adminStrip{font-size:13px;color:var(--muted)}
+.adminStrip strong,.adminStrip a,.adminBox a{color:var(--accent)}
+.adminBox{background:var(--card);color:var(--ink);width:min(94vw,560px);border:1px solid var(--line);border-radius:16px;padding:22px;max-height:90dvh}
+.adminBox::backdrop{background:#001b24aa}
+.adminBox label{display:block;font-weight:600;font-size:13px;margin:10px 0}
+.adminBox input:not([type=checkbox]),.adminBox select{display:block;margin-top:4px;width:100%;padding:10px;font:400 16px system-ui;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px}
+.adminBox input[type=checkbox]{vertical-align:middle;min-height:0}
+.closeBox{float:right;padding:4px 12px;min-height:32px}
+.adminBox small{color:var(--muted);font-size:13px}
+.adminBox [role=alert]{color:var(--accent)}
+@media(max-width:760px){.top:has(.sheetButton){flex-wrap:wrap}.sheetButton{width:100%;min-height:34px;padding:5px}}

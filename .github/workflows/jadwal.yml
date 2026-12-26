@@ -1,5 +1,7 @@
 name: Jadwal IPD
 on:
+  issues:
+    types: [opened]
   push:
     branches: [main]
   workflow_dispatch:
@@ -14,13 +16,15 @@ on:
     - cron: '4 2 * * 0'
 permissions:
   contents: write
+  issues: write
   pages: write
   id-token: write
 concurrency:
-  group: ipd-pages
+  group: ${{ github.event_name == 'issues' && github.event.sender.id != 321980634 && 'ignored-requests' || 'ipd-pages' }}
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.event_name != 'issues' || (github.event.sender.id == 321980634 && github.event.issue.user.id == 321980634 && startsWith(github.event.issue.title, '[Jaga IPD] '))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -36,25 +40,35 @@ jobs:
       - name: Sinkronisasi
         if: github.event_name != 'push' && inputs.mode != 'deploy'
         env:
-          MODE: ${{ inputs.mode || (github.event.schedule == '4 2 * * 0' && 'kontak' || 'jadwal') }}
+          MODE: ${{ github.event_name == 'issues' && 'admin' || inputs.mode || (github.event.schedule == '4 2 * * 0' && 'kontak' || 'jadwal') }}
         run: |
           node sync.mjs "$MODE"
           git config user.name github-actions[bot]
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data.json
+          git add data.json sources.json
           if ! git diff --cached --quiet; then
             git commit -m "Sinkronisasi $MODE WIB"
             git push origin HEAD:main
           fi
       - run: |
+          node --check admin.js
+          node --check request.mjs
           node --check app.js
           node --check sync.mjs
           mkdir public
-          cp index.html style.css app.js data.json sources.json public/
+          cp index.html style.css app.js admin.js data.json sources.json public/
           version=$(git rev-parse --short HEAD)
           sed -i "s/style.css/style.css?v=$version/;s/app.js/app.js?v=$version/" public/index.html
+          mkdir public/admin
+          sed 's|<html lang="id">|<html lang="id"><base href="../">|' public/index.html > public/admin/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
       - id: pages
         uses: actions/deploy-pages@v4
+      - name: Tandai permintaan selesai
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue close "$ISSUE" --reason completed

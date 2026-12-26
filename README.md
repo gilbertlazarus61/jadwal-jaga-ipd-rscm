@@ -25,3 +25,13 @@ Catatan tukar dan ganti, sel senior yang berbeda dari sumber saat impor awal, se
 ## Pengembangan
 
 Node.js 22 tanpa dependensi tambahan. Jalankan `node sync.mjs semua` untuk membaca sumber langsung dan memperbarui data lokal. Sajikan direktori lewat server HTTP. Berkas publik yang dikirim ke Pages dibatasi ke index.html, style.css, app.js, sources.json, dan data.json. Gunakan cabang main untuk publikasi.
+
+## Panel admin
+
+Buka [admin](https://gilbertlazarus61.github.io/jadwal-jaga-ipd-rscm/admin/). Klik baris petugas, pilih nama dari direktori, lalu periksa tautan WhatsApp. Untuk ikutan dengan beberapa orang, pilih petugas lama atau tambah petugas. Koreksi manual dipertahankan saat sinkronisasi hingga Anda mencentang **Kembali ke sumber** dan mengajukan ulang.
+
+Tombol **Link Sheet** menampilkan tujuh sumber. Salin URL dari tab yang benar beserta gid. Gunakan format kolom yang sama. IMET hanya ditautkan sebagai referensi. Jangan menyertakan token, PIN, data pasien, atau tautan rahasia.
+
+**Terapkan** membuka draf issue publik di GitHub. Tinjau perubahan dan klik **Create issue** dengan akun pemilik gilbertlazarus61. GitHub Actions memeriksa ID pemilik pada peristiwa pembukaan, memvalidasi jadwal lama dan kontak baru, lalu memperbarui data dan menerbitkan Pages. Issue ditutup setelah berhasil. Tunggu hingga selesai sebelum membuat perubahan berikutnya. Jika gagal, lihat log Actions, muat ulang admin, perbaiki lalu ajukan ulang. Mengedit issue lama tidak menjalankan sinkronisasi.
+
+Halaman admin dapat dilihat publik. Hanya akun pemilik yang bisa mengesahkan perubahan melalui panel. Tidak ada PIN atau token di browser. Sumber Google Sheets tetap hanya dibaca. Koreksi admin mengubah situs dan data GitHub.

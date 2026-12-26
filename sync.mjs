@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {applyRequest} from './request.mjs';
 const config=JSON.parse(fs.readFileSync('sources.json','utf8'));
 
 // Read the displayed cells, including line breaks within a quoted CSV cell.
@@ -23,7 +24,7 @@ async function read(i){
   const {label,url,tab}=config.sources[i], id=url.match(/spreadsheets\/d\/([\w-]+)/)?.[1], gid=url.match(/gid=(\d+)/)?.[1];
   if(!id)throw Error(label+' URL salah');
   const base='https://docs.google.com/spreadsheets/d/'+id;
-  const endpoints=[base+'/gviz/tq?tqx=out:csv&headers=0&sheet='+encodeURIComponent(tab)];
+  const endpoints=[base+'/gviz/tq?tqx=out:csv&headers=0&'+(gid?'gid='+gid:'sheet='+encodeURIComponent(tab))];
   if(gid)endpoints.unshift(base+'/export?format=csv&gid='+gid);
   for(const endpoint of endpoints){
     try{
@@ -69,7 +70,7 @@ const aliases={
   3:{safira:'Fira',mikhael:'Miki',nisja:'Annisa Layalia W',della:'Della Puspita Sari',mario:'Mario'},
   4:{nisa:'Ifa',hana:'Nana',dhila:'Fadhilah',abdillah:'Abi',athaza:'Atha',vania:'Cut Vania Syarira',niken:'Niken Rachma Sayekti'},
   5:{egi:'Egie',elisah:'Elisa',reva:'Revania',agus:'Agustien',nabila:'Bila',febby:'Valen',vera:'Tata',sabrine:'Sab'},
-  6:{kiki:'Rizki Febriawan',pratiwi:'Pratiwi Indah Palupi'}
+  6:{adrian:'Andrian Wiraguna',wahyu:'Wahyu Permatasari',tasha:'Natasha',kiki:'Rizki Febriawan',pratiwi:'Pratiwi Indah Palupi'}
 };
 function schedule(t,p,year,prev={},now=new Date().toISOString()){
   const all=Object.keys(p), rows={},official={},manual={}, notes={},locks={}, changes=[], warnings=[];
@@ -115,13 +116,23 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
   for(const [i,[col,map]] of Object.entries(mapping)){
     if(!t[i])continue;
     const groups={};
+    let prior='';
     for(const row of t[i]){
-      const d=date(row[col],year);
+      let d=date(row[col],year);
+      // The Nov 2026–Jan 2027 CoW tab labels the final January block 2026.
+      // Only correct the known sequence, with a matching weekday in 2027.
+      if(+i===6 && /^2026-01-0[123]$/.test(d) && (prior==='2026-12-31'||prior.startsWith('2027-01-'))){
+        const corrected=d.replace('2026','2027');
+        const expected=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(corrected).getUTCDay()];
+        if(row[1]?.trim()===expected)d=corrected;
+      }
+      if(d)prior=d;
       if(!d||/\(TG\)/i.test(row[2]))continue;
       (groups[d]??=[]).push(row);
     }
     for(const [d,list] of Object.entries(groups))list.forEach((r,k)=>{
-      const id=d+(list.length===1?'W':k?'M':'P');
+      const shift=+i===6 ? String(r[2]||'').trim().toUpperCase() : '';
+      const id=d+(['P','M'].includes(shift)?shift:list.length===1?'W':k?'M':'P');
       if(list.length>2)return;
       if(!rows[id]){
         if(d<=lastDay||(+i===6&&!official[id]))return;
@@ -170,13 +181,21 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
       // Dika wins on initial conflicts and on subsequent edits. A tagged exchange stays pinned.
       const pinned=m&&(notes[key]||(!before&&o&&m!==o)||(before&&last!==m)||prev.locks?.[key]);
       if(pinned)locks[key]=true;
-      const v=pinned?m:o||m||'';
+      const edit=prev.admin?.[key];
+      const v=edit?edit.person:pinned?m:o||m||'';
+      if(edit)notes[key]=edit.note;
       if(v.startsWith('?'))throw Error('Cek identitas '+id+' '+positions[j]+' '+v);
       if(before&&before[j]&&!v)warnings.push('Belum ada data '+id+' '+positions[j]);
       out[j]=v;
       if(before&&before[j]!==v)changes.push([id,positions[j],label(before[j]),label(v),notes[key]||'']);
     }
     out.j=junior[id]||{};
+    for(const [key,edit] of Object.entries(prev.admin||{})){
+      if(!key.startsWith(id+'/j/'))continue;
+      const code=key.split('/')[2];
+      if(edit.people.length)out.j[code]=[...edit.people];
+      else delete out.j[code];
+    }
     if(Object.values(out.j).flat().some(k=>k.startsWith('?')))throw Error('Cek nama junior '+id);
     if(before)for(const pos of new Set([...Object.keys(before.j),...Object.keys(out.j)])){
       const names=a=>(a[pos]||[]).map(label).sort().join(', ')||'–';
@@ -193,7 +212,12 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
 const mode=process.argv[2]||'semua';
 const data=JSON.parse(fs.readFileSync('data.json','utf8'));
 const now=new Date().toISOString();
-if(mode!=='jadwal'){
+let change;
+if(mode==='admin'){
+  const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+  change=applyRequest(event,data,config);
+}
+if(mode==='semua'||mode==='kontak'){
   const directory=contacts(await read(8));
   if(Object.keys(directory).length<Object.keys(data.p).length*.9)throw Error('Daftar kontak tidak lengkap');
   data.p=directory;
@@ -201,6 +225,8 @@ if(mode!=='jadwal'){
 }
 if(mode!=='kontak'){
   const tables=await Promise.all([0,1,2,3,4,5,6].map(read));
+  if(!tables[6].slice(0,10).some(r=>norm(r[4])==='cow'))throw Error('Kolom E CoW tidak ditemukan');
+  if(!tables[1][1]?.some(x=>/^\d{1,2}[PM]$/.test(x)))throw Error('Baris tanggal ikutan tidak ditemukan');
   Object.assign(data,schedule(tables,data.p,config.year,data,now));
 }
 for(const [id,row] of Object.entries(data.rows)){
@@ -209,4 +235,5 @@ for(const [id,row] of Object.entries(data.rows)){
     if(k&&!data.p[k])throw Error('Kontak tidak ditemukan '+id+' '+k);
 }
 console.log(Object.keys(data.rows).length,'shift',Object.keys(data.p).length,'kontak');
+if(change==='links')fs.writeFileSync('sources.json',JSON.stringify(config,null,2));
 fs.writeFileSync('data.json',JSON.stringify(data));
