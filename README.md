@@ -24,7 +24,7 @@ Catatan tukar dan ganti, sel senior yang berbeda dari sumber saat impor awal, se
 
 ## Pengembangan
 
-Node.js 22 tanpa dependensi tambahan. Jalankan `node sync.mjs semua` untuk membaca sumber langsung dan memperbarui data lokal. Sajikan direktori lewat server HTTP. Berkas publik yang dikirim ke Pages dibatasi ke index.html, style.css, app.js, sources.json, dan data.json. Gunakan cabang main untuk publikasi.
+Node.js 22 tanpa dependensi tambahan. Jalankan `node sync.mjs semua` untuk membaca sumber langsung dan memperbarui data lokal. Sajikan direktori lewat server HTTP. Berkas publik yang dikirim ke Pages dibatasi ke index.html, style.css, app.js, admin.js, sources.json, dan data.json. Gunakan cabang main untuk publikasi.
 
 ## Panel admin
 
@@ -32,6 +32,10 @@ Buka [admin](https://gilbertlazarus61.github.io/jadwal-jaga-ipd-rscm/admin/). Kl
 
 Tombol **Link Sheet** menampilkan tujuh sumber. Salin URL dari tab yang benar beserta gid. Gunakan format kolom yang sama. IMET hanya ditautkan sebagai referensi. Jangan menyertakan token, PIN, data pasien, atau tautan rahasia.
 
-**Terapkan** membuka draf issue publik di GitHub. Tinjau perubahan dan klik **Create issue** dengan akun pemilik gilbertlazarus61. GitHub Actions memeriksa ID pemilik pada peristiwa pembukaan, memvalidasi jadwal lama dan kontak baru, lalu memperbarui data dan menerbitkan Pages. Issue ditutup setelah berhasil. Tunggu hingga selesai sebelum membuat perubahan berikutnya. Jika gagal, lihat log Actions, muat ulang admin, perbaiki lalu ajukan ulang. Mengedit issue lama tidak menjalankan sinkronisasi.
+**Terapkan** langsung menampilkan nama dan WhatsApp baru di tab admin. Ulangi untuk pos lain. Edit berulang pada pos yang sama digabung. Panel kanan bawah menyediakan **Tinjau**, **Urungkan** untuk membuang draf pos terakhir, dan **Save changes** untuk menerbitkan semuanya sekaligus. Draf bertahan saat tab dimuat ulang. Data dari tautan baru dan **Kembali ke sumber** diambil saat menyimpan.
 
-Halaman admin dapat dilihat publik. Hanya akun pemilik yang bisa mengesahkan perubahan melalui panel. Tidak ada PIN atau token di browser. Sumber Google Sheets tetap hanya dibaca. Koreksi admin mengubah situs dan data GitHub.
+Untuk menyimpan langsung, buat [fine-grained token](https://github.com/settings/personal-access-tokens/new) dari akun gilbertlazarus61. Pilih Only select repositories dan hanya jadwal-jaga-ipd-rscm. Berikan izin Actions **Read and write** dengan masa berlaku singkat. Masukkan token di dialog Save changes dan klik **Simpan dan terbitkan**. Token hanya dikirim ke API GitHub dan tidak disimpan di penyimpanan browser. Jangan tempel token ke draf, chat atau berkas.
+
+Tanpa token, pilih **Salin draf** dan buka [Jadwal IPD](https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm/actions/workflows/jadwal.yml). Pilih **Run workflow** di main, tempel JSON ke **Draf admin**, jalankan dan muat ulang admin setelah selesai.
+
+GitHub memeriksa akun pemilik dan data awal setiap pos sebelum menerbitkan. Jika gagal, periksa status Actions dan muat ulang untuk meninjau konflik. Halaman admin dapat dilihat publik. Koreksi tersimpan di GitHub dan Google Sheets hanya dibaca. Publikasi berjalan segera melalui Actions tanpa issue. Tunggu Pages selesai agar pengunjung melihat hasilnya.

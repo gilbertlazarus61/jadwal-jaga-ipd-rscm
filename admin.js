@@ -1,5 +1,5 @@
-// This page prepares requests. GitHub checks the account before applying them.
-export function setup({data,sources,pos,show,full,times,waUrl,assignment}){
+// Drafts are local. GitHub authenticates the owner on dispatch.
+export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh}){
   const repo='https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm';
   const byId=id=>document.getElementById(id);
   const dir=data.p;
@@ -19,17 +19,155 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment}){
     node('h2',title);
     box.showModal();
   }
+  const base=structuredClone(data.rows), originalNotes={...data.notes};
+  const urls=sources.map(s=>s.url),drafts=new Map();
+  const storageKey='ipd-admin-batch-v2';
+  const panel=node('aside','',document.body);
+  panel.className='savePanel';panel.hidden=true;
+  const count=node('strong','',panel),status=node('small','',panel);
+  status.setAttribute('role','status');
+  const buttons=node('div','',panel);
+  const undo=button('Urungkan',()=>{drafts.delete([...drafts.keys()].at(-1));paint()},buttons);
+  const review=button('Tinjau',()=>reviewDraft(),buttons);
+  const save=button('Save changes',()=>token?publish():authorize(),buttons);
+  save.className='applyEdit';
+  let token='',busy=false,nonce='',conflict=false;
+  const workflow=repo+'/actions/workflows/jadwal.yml';
+  const api='https://api.github.com/repos/gilbertlazarus61/jadwal-jaga-ipd-rscm/actions';
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const keyOf=r=>r.links?'links':r.id+'/'+r.slot;
+  const current=r=>typeof r.slot==='number'?base[r.id]?.[r.slot]:base[r.id]?.j[r.slot]||[];
+  const batch=()=>JSON.stringify({version:2,items:[...drafts.values()],nonce});
+  function remember(){
+    try{
+      if(drafts.size)sessionStorage.setItem(storageKey,batch());
+      else sessionStorage.removeItem(storageKey);
+    }catch{status.textContent='Draf hanya tersimpan di halaman ini.'}
+  }
+  function stage(req){
+    if(busy)throw Error('Tunggu hingga penyimpanan selesai.');
+    if(req.links){
+      for(const [i,,url] of req.links)sources[i].url=url;
+      req.links=urls.flatMap((u,i)=>u===sources[i].url?[]:[[i,u,sources[i].url]]);
+    }else req.old=current(req);
+    const key=keyOf(req);
+    drafts.delete(key);
+    if(req.links?req.links.length:req.reset||!same(req.person,req.old))drafts.set(key,req);
+    paint();
+  }
+  function paint(restore=false){
+    if(!restore)nonce=crypto.randomUUID();
+    conflict=false;
+    Object.assign(data.rows,structuredClone(base));
+    data.notes={...originalNotes};
+    sources.forEach((s,i)=>s.url=urls[i]);
+    let total=0;
+    for(const r of drafts.values()){
+      if(r.links){
+        total+=r.links.length;
+        for(const [i,old,url] of r.links){
+          if(urls[i]!==old||!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{15,100}\/edit\?gid=\d{1,12}$/.test(url)){conflict=true;continue}
+          sources[i].url=url;
+        }
+        continue;
+      }
+      total++;
+      if(!base[r.id]||!same(r.old,current(r))){conflict=true;continue}
+      const row=data.rows[r.id];
+      if(r.reset)continue;
+      if(typeof r.slot==='number'){
+        row[r.slot]=r.person;
+        data.notes[keyOf(r)]=r.old?'(ganti '+dir[r.old][0]+')':'(penugasan admin)';
+      }else if(r.person.length)row.j[r.slot]=r.person;
+      else delete row.j[r.slot];
+    }
+    panel.hidden=!total;
+    count.textContent=total+' perubahan belum disimpan';
+    status.textContent=conflict?'Sumber berubah. Tinjau dan hapus draf yang bentrok.':([...drafts.values()].some(r=>r.reset||r.links)?'Data dari Sheet dimuat saat disimpan.':'Pratinjau lokal');
+    save.disabled=conflict;
+    remember();refresh();
+  }
+  const describe=v=>(Array.isArray(v)?v:[v]).map(k=>dir[k]?.[0]||'–').join(', ')||'–';
+  function reviewDraft(){
+    open('Tinjau perubahan');
+    for(const [key,r] of drafts){
+      const card=node('div','');card.className='draftItem';
+      if(r.links){
+        for(const [i,,url] of r.links)node('p',sources[i].label+' → '+url,card);
+      }else{
+        node('strong',full(r.id)+' · '+times[r.id.at(-1)]+' · '+(typeof r.slot==='number'?show(pos[r.slot]):r.slot),card);
+        node('p',describe(r.old)+' → '+(r.reset?'Kembali ke sumber saat disimpan':describe(r.person)),card);
+        if(!same(r.old,current(r)))node('b','Jadwal sudah berubah.',card);
+      }
+      button('Batalkan',()=>{drafts.delete(key);box.close();paint()},card);
+    }
+    button('Buang seluruh draf',()=>{if(confirm('Buang semua perubahan yang belum disimpan?')){drafts.clear();box.close();paint()}});
+  }
+  function authorize(){
+    open('Simpan seluruh perubahan');
+    node('p','Gunakan fine-grained token pemilik untuk jadwal-jaga-ipd-rscm saja dengan izin Actions: Read and write. Token dikirim langsung ke GitHub dan hanya diingat sampai halaman dimuat ulang.');
+    const link=node('a','Buat token GitHub ↗');link.href='https://github.com/settings/personal-access-tokens/new?name=Jadwal+IPD&target_name=gilbertlazarus61&actions=write';link.target='_blank';link.rel='noopener noreferrer';
+    const field=node('input','',node('label','Token GitHub'));
+    field.type='password';field.autocomplete='off';field.placeholder='github_pat_…';
+    const error=node('p','');error.setAttribute('role','alert');
+    button('Simpan dan terbitkan',()=>{
+      if(!field.value.trim().startsWith('github_pat_')){error.textContent='Gunakan fine-grained token.';return}
+      token=field.value.trim();field.value='';box.close();publish();
+    }).className='applyEdit';
+    node('hr','');
+    node('p','Tanpa token, salin draf lalu pilih Run workflow di GitHub. Tempel ke Draf admin dan jalankan di main. Muat ulang setelah selesai.');
+    button('Salin draf',async()=>{
+      try{await navigator.clipboard.writeText(batch());error.textContent='Draf disalin.'}
+      catch{const area=node('textarea',batch());area.readOnly=true;area.select()}
+    });
+    const run=node('a',' Buka GitHub Actions ↗');run.href=workflow;run.target='_blank';run.rel='noopener noreferrer';
+  }
+  function lock(state){
+    busy=state;save.disabled=undo.disabled=review.disabled=sourceBtn.disabled=state;
+    list.toggleAttribute('aria-busy',state);
+  }
+  async function publish(){
+    if(busy||conflict||!drafts.size)return;
+    lock(true);status.textContent='Mengirim draf ke GitHub…';
+    try{
+      const response=await fetch(api+'/workflows/jadwal.yml/dispatches',{
+        method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+        body:JSON.stringify({ref:'main',inputs:{mode:'jadwal',batch:batch()}})
+      });
+      if(!response.ok)throw Error('GitHub '+response.status+'. Periksa akun pemilik dan izin Actions.');
+      const run=await response.json().catch(()=>({}));
+      status.textContent='Menunggu publikasi GitHub Pages…';
+      for(let i=0;i<42;i++){
+        await new Promise(resolve=>setTimeout(resolve,5000));
+        if(Number.isSafeInteger(run.workflow_run_id)){
+          const result=await fetch(api+'/runs/'+run.workflow_run_id,{cache:'no-store'}).then(r=>r.json()).catch(()=>({}));
+          if(result.status==='completed'&&result.conclusion!=='success')throw Error('Publikasi gagal. Periksa Status publikasi.');
+          if(result.status==='in_progress'||result.status==='queued')continue;
+        }
+        const live=await fetch('data.json?check='+Date.now(),{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
+        if(live?.lastBatch===nonce){
+          drafts.clear();remember();count.textContent='Perubahan sudah terbit';status.textContent='Memuat ulang…';
+          location.replace(location.pathname+'?saved='+nonce);return;
+        }
+      }
+      throw Error('Belum terkonfirmasi. Periksa Status publikasi sebelum mencoba lagi.');
+    }catch(e){token='';status.textContent=e.message;lock(false)}
+  }
+  function restoreDraft(){
+    let pending;
+    try{pending=JSON.parse(sessionStorage.getItem(storageKey))}catch{return}
+    if(!pending||pending.version!==2)return;
+    if(pending.nonce===data.lastBatch){remember();return}
+    nonce=pending.nonce;
+    for(const r of pending.items)drafts.set(keyOf(r),r);
+    paint(true);
+  }
   function actions(title,prepare){
     const error=node('p','');error.setAttribute('role','alert');
-    node('small','Terapkan membuka draf GitHub publik. Periksa isinya dan klik Create issue dari akun gilbertlazarus61. Hanya permintaan dari akun tersebut yang diproses.');
     const bar=node('div','');bar.className='adminActions';
-    const submit=()=>{try{
-      const req=prepare();
-      const params=new URLSearchParams({title:'[Jaga IPD] '+title,body:JSON.stringify({version:1,...req})});
-      window.open(repo+'/issues/new?'+params,'_blank','noopener,noreferrer');
-      error.textContent='Setelah GitHub menyelesaikan publikasi, muat ulang jadwal.';
-    }catch(e){error.textContent=e.message}};
-    button('Terapkan',submit,bar).className='applyEdit';
+    button('Terapkan',()=>{
+      try{stage(prepare());box.close()}catch(e){error.textContent=e.message}
+    },bar).className='applyEdit';
     return bar;
   }
   function sourcesDialog(){
@@ -128,16 +266,17 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment}){
   const tools=byId('tools');
   const strip=document.createElement('div');strip.className='adminStrip';
   node('strong','Admin',strip);
-  node('span','Klik baris untuk mengganti petugas. Simpan melalui akun GitHub pemilik.',strip);
+  node('span','Klik baris untuk mengedit. Terapkan untuk pratinjau, lalu simpan semua perubahan.',strip);
   node('a','Jadwal publik ↗',strip).href='./';
   node('a','Status publikasi ↗',strip).href=repo+'/actions';
   tools.before(strip);
   const list=byId('list');
+  restoreDraft();
   list.addEventListener('click',e=>{
     const row=e.target.closest('[data-edit]');
-    if(row&&!e.target.closest('a'))edit(row);
+    if(!busy&&row&&!e.target.closest('a'))edit(row);
   });
   list.addEventListener('keydown',e=>{
-    if(e.target.matches('[data-edit]')&&['Enter',' '].includes(e.key)){e.preventDefault();edit(e.target)}
+    if(!busy&&e.target.matches('[data-edit]')&&['Enter',' '].includes(e.key)){e.preventDefault();edit(e.target)}
   });
 }

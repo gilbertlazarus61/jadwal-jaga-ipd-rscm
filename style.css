@@ -116,3 +116,15 @@ article.past .team:nth-child(2) h3{background:#c3d0e1}
 .adminBox small{color:var(--muted);font-size:13px}
 .adminBox [role=alert]{color:var(--accent)}
 @media(max-width:760px){.top:has(.sheetButton){flex-wrap:wrap}.sheetButton{width:100%;min-height:34px;padding:5px}}
+
+.savePanel:not([hidden]){position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:14px;border-radius:16px;box-shadow:0 8px 36px #031b2840;max-width:min(390px,calc(100vw - 32px));display:grid;gap:6px}
+.savePanel small{color:var(--muted)}
+.savePanel div{display:flex;gap:6px;flex-wrap:wrap}
+.savePanel button{font-size:13px;padding:8px 10px}
+.savePanel .applyEdit{background:#085b47;color:white}
+.savePanel button:disabled{opacity:.55;cursor:wait}
+.draftItem{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.adminBox textarea{width:100%}
+body:has(.savePanel:not([hidden])) #list{padding-bottom:185px}
+body:has(.savePanel:not([hidden])){padding-bottom:185px}
+@media(max-width:480px){.savePanel:not([hidden]){left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:none;padding:10px}.savePanel button{flex:auto;padding:6px;font-size:12px}}

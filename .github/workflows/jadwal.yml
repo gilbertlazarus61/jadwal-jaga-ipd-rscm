@@ -1,11 +1,13 @@
 name: Jadwal IPD
 on:
-  issues:
-    types: [opened]
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
+      batch:
+        description: Draf admin (tempel JSON dari Save changes jika ada)
+        type: string
+        required: false
       mode:
         type: choice
         options: [semua, jadwal, kontak, deploy]
@@ -16,15 +18,14 @@ on:
     - cron: '4 2 * * 0'
 permissions:
   contents: write
-  issues: write
   pages: write
   id-token: write
 concurrency:
-  group: ${{ github.event_name == 'issues' && github.event.sender.id != 321980634 && 'ignored-requests' || 'ipd-pages' }}
+  group: ipd-pages
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.event_name != 'issues' || (github.event.sender.id == 321980634 && github.event.issue.user.id == 321980634 && startsWith(github.event.issue.title, '[Jaga IPD] '))
+    if: github.ref == 'refs/heads/main' && (!inputs.batch || github.event.sender.id == 321980634)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -37,10 +38,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node test-admin.mjs
       - name: Sinkronisasi
-        if: github.event_name != 'push' && inputs.mode != 'deploy'
+        if: github.event_name != 'push' && (inputs.batch || inputs.mode != 'deploy')
         env:
-          MODE: ${{ github.event_name == 'issues' && 'admin' || inputs.mode || (github.event.schedule == '4 2 * * 0' && 'kontak' || 'jadwal') }}
+          MODE: ${{ inputs.batch && 'admin' || inputs.mode || (github.event.schedule == '4 2 * * 0' && 'kontak' || 'jadwal') }}
         run: |
           node sync.mjs "$MODE"
           git config user.name github-actions[bot]
@@ -66,9 +68,3 @@ jobs:
           path: public
       - id: pages
         uses: actions/deploy-pages@v4
-      - name: Tandai permintaan selesai
-        if: github.event_name == 'issues'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event.issue.number }}
-        run: gh issue close "$ISSUE" --reason completed

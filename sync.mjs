@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {applyRequest} from './request.mjs';
+import {applyRequest,publishEdits} from './request.mjs';
 const config=JSON.parse(fs.readFileSync('sources.json','utf8'));
 
 // Read the displayed cells, including line breaks within a quoted CSV cell.
@@ -223,7 +223,9 @@ if(mode==='semua'||mode==='kontak'){
   data.p=directory;
   data.contactsAt=now;
 }
-if(mode!=='kontak'){
+if(change&&!change.refresh){
+  publishEdits(data,change.items,positions,now);
+}else if(mode!=='kontak'){
   const tables=await Promise.all([0,1,2,3,4,5,6].map(read));
   if(!tables[6].slice(0,10).some(r=>norm(r[4])==='cow'))throw Error('Kolom E CoW tidak ditemukan');
   if(!tables[1][1]?.some(x=>/^\d{1,2}[PM]$/.test(x)))throw Error('Baris tanggal ikutan tidak ditemukan');
@@ -235,5 +237,5 @@ for(const [id,row] of Object.entries(data.rows)){
     if(k&&!data.p[k])throw Error('Kontak tidak ditemukan '+id+' '+k);
 }
 console.log(Object.keys(data.rows).length,'shift',Object.keys(data.p).length,'kontak');
-if(change==='links')fs.writeFileSync('sources.json',JSON.stringify(config,null,2));
+if(change?.links)fs.writeFileSync('sources.json',JSON.stringify(config,null,2));
 fs.writeFileSync('data.json',JSON.stringify(data));

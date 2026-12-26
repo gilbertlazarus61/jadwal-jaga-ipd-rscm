@@ -1,12 +1,29 @@
-// Only an issue opened by the repository owner is accepted. Never execute issue text.
+// The sender comes from GitHub's event, never from the submitted JSON.
 export function applyRequest(event,data,config){
+  if(event.repository?.id!==1502914953 || event.sender?.id!==321980634 ||
+     !['main','refs/heads/main'].includes(event.ref)||!event.inputs?.batch)throw Error('Akses ditolak');
+  const {version,items,nonce}=JSON.parse(event.inputs.batch);
+  if(version!==2||!Array.isArray(items)||!items.length||items.length>300||
+     !/^[a-f0-9-]{36}$/.test(nonce))throw Error('Format draf tidak valid');
+  if(data.lastBatch===nonce)throw Error('Draf sudah diterapkan');
+  const draft=structuredClone(data), cfg=structuredClone(config);
+  const seen=new Set();
+  let links=false,refresh=false;
+  for(const req of items){
+    const key=req.links?'links':req.id+'/'+req.slot;
+    if(seen.has(key))throw Error('Pos ganda');
+    seen.add(key);
+    const type=applyItem(req,draft,cfg);
+    if(type==='links')links=true;
+    if(type!=='schedule')refresh=true;
+  }
+  data.admin=draft.admin||{};
+  data.lastBatch=nonce;
+  config.sources=cfg.sources;
+  return {links,refresh,items};
+}
+function applyItem(req,data,config){
   function check(ok,reason){if(!ok)throw Error(reason)}
-  const issue=event.issue;
-  check(event.action==='opened' && event.repository?.id===1502914953 &&
-    event.sender?.id===321980634 && issue?.user?.id===321980634 &&
-    issue.title.startsWith('[Jaga IPD] ') && !issue.pull_request,'Akses ditolak');
-  const req=JSON.parse(issue.body);
-  check(req.version===1,'Format permintaan salah');
   if(req.links){
     check(Array.isArray(req.links)&&req.links.length>=1&&req.links.length<=7,'Jumlah sumber tidak valid');
     for(const [i,old,url] of req.links){
@@ -41,4 +58,27 @@ export function applyRequest(event,data,config){
     data.admin[key]={people:person};
   }
   return 'schedule';
+}
+
+// A roster-only save does not need Sheets. Reconciliation runs on the usual schedule.
+export function publishEdits(data,items,positions,now){
+  const changes=[];
+  const name=k=>data.p[k]?.[0]||'–';
+  const names=a=>a.map(name).join(', ')||'–';
+  for(const {id,slot,old,person} of items){
+    const row=data.rows[id];
+    if(typeof slot==='number'){
+      const key=id+'/'+slot;
+      row[slot]=person;
+      data.notes[key]=data.admin[key].note;
+      changes.push([id,positions[slot],name(old),name(person),data.notes[key]]);
+    }else{
+      if(person.length)row.j[slot]=person;
+      else delete row.j[slot];
+      changes.push([id,slot,names(old),names(person),'']);
+    }
+  }
+  const day=new Date(Date.parse(now)+25200000).toISOString().slice(0,10);
+  data.swaps=[...(data.day===day?data.swaps:[]),...changes.filter(c=>c[4])];
+  Object.assign(data,{day,changes,updated:now});
 }
