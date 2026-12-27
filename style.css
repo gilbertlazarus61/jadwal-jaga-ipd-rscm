@@ -128,3 +128,14 @@ article.past .team:nth-child(2) h3{background:#c3d0e1}
 body:has(.savePanel:not([hidden])) #list{padding-bottom:185px}
 body:has(.savePanel:not([hidden])){padding-bottom:185px}
 @media(max-width:480px){.savePanel:not([hidden]){left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:none;padding:10px}.savePanel button{flex:auto;padding:6px;font-size:12px}}
+
+#history{background:var(--card);color:var(--ink);border-color:var(--line);margin-top:8px;font-size:14px}
+#history summary:before{content:'↺';font-size:18px;color:var(--accent)}
+#historyCount{font-weight:400;font-size:12px;color:var(--muted);flex:1}
+#historyList{max-height:50dvh;overflow:auto;padding:0 16px}
+#historyList section{border-top:1px solid var(--line);padding:12px 0}
+#historyList small{display:block;color:var(--muted);margin-top:3px}
+#historyList ul{padding-left:18px;margin:6px 0 0}
+#historyList li{padding:3px 0}
+#history a{color:var(--accent)}
+#history>a{display:inline-block;margin:10px 16px 14px}

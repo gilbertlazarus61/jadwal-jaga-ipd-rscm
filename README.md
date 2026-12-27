@@ -34,8 +34,16 @@ Tombol **Link Sheet** menampilkan tujuh sumber. Salin URL dari tab yang benar be
 
 **Terapkan** langsung menampilkan nama dan WhatsApp baru di tab admin. Ulangi untuk pos lain. Edit berulang pada pos yang sama digabung. Panel kanan bawah menyediakan **Tinjau**, **Urungkan** untuk membuang draf pos terakhir, dan **Save changes** untuk menerbitkan semuanya sekaligus. Draf bertahan saat tab dimuat ulang. Data dari tautan baru dan **Kembali ke sumber** diambil saat menyimpan.
 
-Untuk menyimpan langsung, buat [fine-grained token](https://github.com/settings/personal-access-tokens/new) dari akun gilbertlazarus61. Pilih Only select repositories dan hanya jadwal-jaga-ipd-rscm. Berikan izin Actions **Read and write** dengan masa berlaku singkat. Masukkan token di dialog Save changes dan klik **Simpan dan terbitkan**. Token hanya dikirim ke API GitHub dan tidak disimpan di penyimpanan browser. Jangan tempel token ke draf, chat atau berkas.
+## Akses collaborator dan riwayat publik
+
+Pemilik membuka [Settings → Collaborators](https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm/settings/access), memilih **Add people**, lalu mengundang akun tepercaya. Setelah menerima undangan, collaborator dapat mengubah jadwal dan tujuh tautan Sheet tanpa didaftarkan lagi di kode. Hak tulis GitHub juga mencakup kode dan workflow. Cabut akses dari menu yang sama.
+
+Collaborator memilih **Save changes → Salin draf → Buka GitHub Actions**, kemudian **Run workflow** pada main. Tempel draf ke kolom **Draf admin** dan jalankan. Gunakan akun sendiri. Muat ulang setelah publikasi selesai.
+
+Semua pengunjung dapat membuka **Riwayat perubahan**. Catatan memuat waktu WIB, akun pemicu atau keterangan sinkronisasi, pergantian petugas, pengembalian ke sumber dan perubahan link Sheet. Riwayat dimulai dari perubahan terakhir yang tersedia sebelum fitur aktif. Perubahan langsung pada berkas dapat dilihat di riwayat commit GitHub.
+
+Khusus pemilik yang ingin menyimpan langsung, buat [fine-grained token](https://github.com/settings/personal-access-tokens/new) dari akun gilbertlazarus61. Pilih Only select repositories dan hanya jadwal-jaga-ipd-rscm. Berikan izin Actions **Read and write** dengan masa berlaku singkat. Masukkan token di dialog Save changes dan klik **Simpan dan terbitkan**. Token hanya dikirim ke API GitHub dan tidak disimpan di penyimpanan browser. Jangan tempel token ke draf, chat atau berkas.
 
 Tanpa token, pilih **Salin draf** dan buka [Jadwal IPD](https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm/actions/workflows/jadwal.yml). Pilih **Run workflow** di main, tempel JSON ke **Draf admin**, jalankan dan muat ulang admin setelah selesai.
 
-GitHub memeriksa akun pemilik dan data awal setiap pos sebelum menerbitkan. Jika gagal, periksa status Actions dan muat ulang untuk meninjau konflik. Halaman admin dapat dilihat publik. Koreksi tersimpan di GitHub dan Google Sheets hanya dibaca. Publikasi berjalan segera melalui Actions tanpa issue. Tunggu Pages selesai agar pengunjung melihat hasilnya.
+GitHub memeriksa hak tulis saat workflow dijalankan. Sistem memeriksa identitas pemicu dan data awal setiap pos sebelum menerbitkan. Jika gagal, periksa status Actions dan muat ulang untuk meninjau konflik. Halaman admin dapat dilihat publik. Koreksi tersimpan di GitHub dan Google Sheets hanya dibaca. Publikasi berjalan segera melalui Actions tanpa issue. Tunggu Pages selesai agar pengunjung melihat hasilnya.

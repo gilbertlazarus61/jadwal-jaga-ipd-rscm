@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {applyRequest,publishEdits} from './request.mjs';
+import {applyRequest,publishEdits,recordHistory} from './request.mjs';
 const config=JSON.parse(fs.readFileSync('sources.json','utf8'));
 
 // Read the displayed cells, including line breaks within a quoted CSV cell.
@@ -212,6 +212,7 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
 const mode=process.argv[2]||'semua';
 const data=JSON.parse(fs.readFileSync('data.json','utf8'));
 const now=new Date().toISOString();
+const before={changes:data.changes,updated:data.updated,rows:{...data.rows}};
 let change;
 if(mode==='admin'){
   const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
@@ -236,6 +237,10 @@ for(const [id,row] of Object.entries(data.rows)){
   for(const k of [...Object.values(j).flat(),...Object.values(senior)])
     if(k&&!data.p[k])throw Error('Kontak tidak ditemukan '+id+' '+k);
 }
+const actor=process.env.GITHUB_EVENT_NAME==='workflow_dispatch'
+  ? '@'+process.env.GITHUB_ACTOR+(change?.refresh?' · termasuk sinkronisasi Sheet':change?'':' · sinkronisasi Sheet')
+  : 'Sinkronisasi Sheet';
+recordHistory(data,before,config,change,positions,now,actor);
 console.log(Object.keys(data.rows).length,'shift',Object.keys(data.p).length,'kontak');
 if(change?.links)fs.writeFileSync('sources.json',JSON.stringify(config,null,2));
 fs.writeFileSync('data.json',JSON.stringify(data));

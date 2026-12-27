@@ -25,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && (!inputs.batch || github.event.sender.id == 321980634)
+    if: github.ref == 'refs/heads/main' && (!inputs.batch || (github.event_name == 'workflow_dispatch' && github.event.sender.id == github.actor_id && github.event.sender.type == 'User'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

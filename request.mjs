@@ -1,6 +1,11 @@
 // The sender comes from GitHub's event, never from the submitted JSON.
-export function applyRequest(event,data,config){
-  if(event.repository?.id!==1502914953 || event.sender?.id!==321980634 ||
+// GitHub requires repository write access to dispatch this workflow.
+// Cross-check the runner identity independently of the editable batch.
+export function applyRequest(event,data,config,runner=process.env){
+  if(event.repository?.id!==1502914953 || runner.GITHUB_EVENT_NAME!=='workflow_dispatch' ||
+     event.sender?.type!=='User' || !Number.isSafeInteger(event.sender.id) ||
+     String(event.sender.id)!==runner.GITHUB_ACTOR_ID || !event.sender.login ||
+     event.sender.login!==runner.GITHUB_ACTOR || runner.GITHUB_REF!=='refs/heads/main' ||
      !['main','refs/heads/main'].includes(event.ref)||!event.inputs?.batch)throw Error('Akses ditolak');
   const {version,items,nonce}=JSON.parse(event.inputs.batch);
   if(version!==2||!Array.isArray(items)||!items.length||items.length>300||
@@ -81,4 +86,24 @@ export function publishEdits(data,items,positions,now){
   const day=new Date(Date.parse(now)+25200000).toISOString().slice(0,10);
   data.swaps=[...(data.day===day?data.swaps:[]),...changes.filter(c=>c[4])];
   Object.assign(data,{day,changes,updated:now});
+}
+
+
+// Keep previous entries on no-op syncs. Only include structured roster and source changes.
+export function recordHistory(data,before,config,change,positions,now,actor){
+  data.history??=before.changes.length?[{at:before.updated,by:'Arsip sebelumnya',changes:before.changes}]:[];
+  const changes=data.changes===before.changes?[]:data.changes;
+  const links=[],resets=[];
+  for(const item of change?.items||[]){
+    if(item.links){
+      for(const [i,old,url] of item.links)links.push([config.sources[i].label,old,url]);
+    }else if(item.reset){
+      resets.push([item.id,Number.isInteger(item.slot)?positions[item.slot]:item.slot]);
+    }
+  }
+  const added=Object.keys(data.rows).filter(id=>!Object.hasOwn(before.rows,id));
+  const removed=Object.keys(before.rows).filter(id=>!Object.hasOwn(data.rows,id));
+  if(changes.length||links.length||resets.length||added.length||removed.length){
+    data.history.unshift({at:now,by:actor,changes,links,resets,added,removed});
+  }
 }

@@ -1,4 +1,4 @@
-// Drafts are local. GitHub authenticates the owner on dispatch.
+// Drafts are local. GitHub checks repository write access on dispatch.
 export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh}){
   const repo='https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm';
   const byId=id=>document.getElementById(id);
@@ -105,22 +105,25 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
   }
   function authorize(){
     open('Simpan seluruh perubahan');
+    node('p','Pemilik dan collaborator dapat menerbitkan lewat akun GitHub masing-masing. Nama akun dan perubahan akan tampil di riwayat publik.');
+    node('p','Salin draf, buka GitHub Actions, lalu pilih Run workflow pada main. Tempel ke Draf admin dan jalankan. Setelah berhasil, muat ulang jadwal.');
+    const error=node('p','');error.setAttribute('role','alert');
+    button('Salin draf',async()=>{
+      try{await navigator.clipboard.writeText(batch());error.textContent='Draf disalin. Lanjutkan ke GitHub Actions.'}
+      catch{const area=node('textarea',batch());area.readOnly=true;area.select()}
+    }).className='applyEdit';
+    const run=node('a',' Buka GitHub Actions ↗');run.href=workflow;run.target='_blank';run.rel='noopener noreferrer';
+    node('hr','');
+    node('strong','Simpan langsung khusus pemilik');
     node('p','Gunakan fine-grained token pemilik untuk jadwal-jaga-ipd-rscm saja dengan izin Actions: Read and write. Token dikirim langsung ke GitHub dan hanya diingat sampai halaman dimuat ulang.');
     const link=node('a','Buat token GitHub ↗');link.href='https://github.com/settings/personal-access-tokens/new?name=Jadwal+IPD&target_name=gilbertlazarus61&actions=write';link.target='_blank';link.rel='noopener noreferrer';
     const field=node('input','',node('label','Token GitHub'));
     field.type='password';field.autocomplete='off';field.placeholder='github_pat_…';
-    const error=node('p','');error.setAttribute('role','alert');
+
     button('Simpan dan terbitkan',()=>{
       if(!field.value.trim().startsWith('github_pat_')){error.textContent='Gunakan fine-grained token.';return}
       token=field.value.trim();field.value='';box.close();publish();
     }).className='applyEdit';
-    node('hr','');
-    node('p','Tanpa token, salin draf lalu pilih Run workflow di GitHub. Tempel ke Draf admin dan jalankan di main. Muat ulang setelah selesai.');
-    button('Salin draf',async()=>{
-      try{await navigator.clipboard.writeText(batch());error.textContent='Draf disalin.'}
-      catch{const area=node('textarea',batch());area.readOnly=true;area.select()}
-    });
-    const run=node('a',' Buka GitHub Actions ↗');run.href=workflow;run.target='_blank';run.rel='noopener noreferrer';
   }
   function lock(state){
     busy=state;save.disabled=undo.disabled=review.disabled=sourceBtn.disabled=state;
@@ -134,7 +137,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
         method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
         body:JSON.stringify({ref:'main',inputs:{mode:'jadwal',batch:batch()}})
       });
-      if(!response.ok)throw Error('GitHub '+response.status+'. Periksa akun pemilik dan izin Actions.');
+      if(!response.ok)throw Error('GitHub '+response.status+'. Periksa izin Actions atau gunakan Run workflow.');
       const run=await response.json().catch(()=>({}));
       status.textContent='Menunggu publikasi GitHub Pages…';
       for(let i=0;i<42;i++){

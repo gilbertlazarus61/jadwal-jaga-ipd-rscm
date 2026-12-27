@@ -63,6 +63,23 @@ async function start(){
     $('notice').innerHTML=(swaps.length?lines(swaps):'Belum ada perubahan jadwal yang diumumkan hari ini.')+
       (data.changes.length&&JSON.stringify(data.changes)!==JSON.stringify(swaps)?'<p><b>Perubahan jadwal terakhir</b></p>'+lines(data.changes):'');
   }
+  // The public log always reflects published data, even during local edits.
+  function renderHistory(){
+    const log=data.history??(data.changes.length?[{at:data.updated,by:'Arsip sebelumnya',changes:data.changes}]:[]);
+    $('historyCount').textContent=log.length?stamp(log[0].at):'';
+    const shift=id=>full(id)+' · '+times[id.at(-1)];
+    const source=(url,title)=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+\//.test(url)
+      ?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+title+'</a>':title;
+    $('historyList').innerHTML=log.map(entry=>{
+      const items=entry.changes.map(([id,role,a,b,note])=>esc(shift(id)+' · '+show(role)+' — '+a+' → '+b+(note?' '+note:'')));
+      for(const [name,old,url] of entry.links||[])items.push(esc(name)+' · '+source(old,'Sheet lama')+' → '+source(url,'Sheet baru'));
+      for(const [id,role] of entry.resets||[])items.push(esc(shift(id)+' · '+show(role)+' kembali ke sumber'));
+      for(const id of entry.added||[])items.push(esc('Shift ditambahkan · '+shift(id)));
+      for(const id of entry.removed||[])items.push(esc('Shift dihapus · '+shift(id)));
+      return '<section><b>'+esc(stamp(entry.at))+'</b><small>'+esc(entry.by)+'</small><ul>'+items.map(s=>'<li>'+s+'</li>').join('')+'</ul></section>';
+    }).join('')||'Belum ada perubahan.';
+  }
+  renderHistory();
   let lastHour=wib().slice(0,13);
   function tick(){
     $('clock').textContent=wib().slice(11,19)+' WIB';

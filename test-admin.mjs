@@ -1,18 +1,28 @@
-import {applyRequest,publishEdits} from './request.mjs';
+import {applyRequest as submit,publishEdits,recordHistory} from './request.mjs';
+const runner={GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR_ID:'123',GITHUB_ACTOR:'editor',GITHUB_REF:'refs/heads/main'};
+const applyRequest=(e,d,c)=>submit(e,d,c,runner);
 const id='2026-12-26P';
 const data={rows:{[id]:{0:'a',j:{R1:['b']}}},notes:{},p:{a:['A','','','','628100000001'],b:['B','','','','628100000002']}};
 const config={sources:[{},{url:'old'}]};
 const senior={id,slot:0,old:'a',person:'b'};
 const junior={id,slot:'R1',old:['b'],person:['a']};
 function event(items){
-  return {repository:{id:1502914953},sender:{id:321980634},ref:'refs/heads/main',
+  return {repository:{id:1502914953},sender:{type:'User',id:123,login:'editor'},ref:'refs/heads/main',
     inputs:{batch:JSON.stringify({version:2,items,nonce:'00000000-0000-4000-8000-000000000000'})}};
 }
 function reject(e){
   try{applyRequest(e,data,config)}catch{if(data.admin||data.lastBatch||config.sources[1].url!=='old')throw Error('Partial write');return}
   throw Error('Invalid batch accepted');
 }
-reject({...event([senior]),sender:{id:1}});
+reject({...event([senior]),sender:{id:1,type:'User',login:'editor'}});
+reject({...event([senior]),ref:'other'});
+reject({...event([senior]),repository:{id:1}});
+for(const env of [{GITHUB_EVENT_NAME:'push'},{GITHUB_ACTOR:'other'}]){
+  let denied=false;
+  try{submit(event([senior]),structuredClone(data),structuredClone(config),{...runner,...env})}catch{denied=true}
+  if(!denied)throw Error('Identity check failed');
+}
+submit({...event([senior]),sender:{id:321980634,type:'User',login:'gilbertlazarus61'}},structuredClone(data),structuredClone(config),{...runner,GITHUB_ACTOR_ID:'321980634',GITHUB_ACTOR:'gilbertlazarus61'});
 reject(event([senior,senior]));
 reject(event([senior,{...junior,old:[]}]));
 reject(event([senior,{...junior,person:['missing']}]));
@@ -25,3 +35,8 @@ if(result.refresh)throw Error('Unexpected source refresh');
 publishEdits(data,result.items,['COW'],'2026-12-26T12:00:00Z');
 if(data.rows[id][0]!=='b'||data.rows[id].j.R1[0]!=='a'||data.changes.length!==2||data.swaps.length!==1||data.admin[id+'/j/R1'].people[0]!=='a')throw Error('Batch failed');
 console.log('Admin batch checks passed');
+
+const before={changes:[],rows:data.rows};
+recordHistory(data,before,config,{items:[links,senior]},['COW'],data.updated,'@editor');
+recordHistory(data,data,config,null,['COW'],data.updated,'Sync');
+if(data.history.length!==1||data.history[0].by!=='@editor'||data.history[0].links.length!==1||data.history[0].changes.length!==2)throw Error('History failed');
