@@ -18,6 +18,7 @@ on:
     - cron: '4 2 * * 0'
 permissions:
   contents: write
+  issues: read
   pages: write
   id-token: write
 concurrency:
@@ -39,9 +40,11 @@ jobs:
         with:
           node-version: 22
       - run: node test-admin.mjs
+      - run: node test-proposal.mjs
       - name: Sinkronisasi
         if: github.event_name != 'push' && (inputs.batch || inputs.mode != 'deploy')
         env:
+          QUEUE_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.batch && 'admin' || inputs.mode || (github.event.schedule == '4 2 * * 0' && 'kontak' || 'jadwal') }}
         run: |
           node sync.mjs "$MODE"
@@ -58,7 +61,7 @@ jobs:
           node --check app.js
           node --check sync.mjs
           mkdir public
-          cp index.html style.css app.js admin.js data.json sources.json public/
+          cp index.html style.css app.js admin.js proposal.js data.json sources.json public/
           version=$(git rev-parse --short HEAD)
           sed -i "s/style.css/style.css?v=$version/;s/app.js/app.js?v=$version/" public/index.html
           mkdir public/admin

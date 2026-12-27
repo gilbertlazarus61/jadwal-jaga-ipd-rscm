@@ -139,3 +139,7 @@ body:has(.savePanel:not([hidden])){padding-bottom:185px}
 #historyList li{padding:3px 0}
 #history a{color:var(--accent)}
 #history>a{display:inline-block;margin:10px 16px 14px}
+
+.info .pending{display:block;width:fit-content;margin:4px 0;padding:3px 7px;background:var(--yellow);color:var(--gold);border:1px solid var(--edge);border-radius:6px;font-weight:700}
+#proposals{font-size:13px;color:var(--muted);margin:10px 2px}
+#proposals a,.adminBox .proposalLink{color:var(--accent)}

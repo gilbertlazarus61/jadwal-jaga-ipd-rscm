@@ -56,7 +56,7 @@ function applyItem(req,data,config){
   }
   if(senior){
     check(valid(person)&&person!==old,'Pengganti tidak valid');
-    const note=old?'(ganti '+data.p[old][0]+')':'(penugasan admin)';
+    const note=old?'(menggantikan '+data.p[old][0]+')':'(penugasan admin)';
     data.admin[key]={person,note};
   }else{
     check(Array.isArray(person)&&person.length<=10&&person.every(valid)&&new Set(person).size===person.length,'Daftar ikutan tidak valid');

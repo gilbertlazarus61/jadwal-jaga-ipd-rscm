@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {prefix,parseIssue} from './proposal.js';
+import {processQueue} from './queue.mjs';
+const id='2026-12-29W',now='2026-12-28T12:00:00Z';
+const data={rows:{[id]:{0:'a',j:{R1:['a','c']}}},p:{a:['A'],b:['B','','','','628100000001'],c:['C']},changes:[],notes:{},admin:{}};
+const req={id,slot:0,old:'a',next:'b',version:1};
+const issue={number:1,state:'open',title:prefix+'Test',body:JSON.stringify(req),comments:1,user:{login:'visitor'}};
+const comment={author_association:'COLLABORATOR',user:{type:'User',login:'editor'},body:'/setujui '+issue.body};
+const run=(entry,reply)=>processQueue(data,['COW'],now,'test',async path=>path.includes('comments')?[reply]:[entry]);
+assert.equal(parseIssue(data,issue).note,'menggantikan A');
+for(const patch of [{slot:'links'},{old:'c'},{next:'unknown'},{next:'__proto__'},{slot:15}])
+  assert.equal(parseIssue(data,{...issue,body:JSON.stringify({...req,...patch})}),undefined);
+await run(issue,{...comment,author_association:'NONE'});
+await run(issue,{...comment,body:'/setujui {}'});
+assert.equal(data.rows[id][0],'a');
+await run(issue,comment);
+assert.equal(data.rows[id][0],'b');
+assert.equal(data.notes[id+'/0'],'(menggantikan A)');
+assert.equal(parseIssue(data,issue),undefined);
+const junior={...issue,number:2,body:JSON.stringify({...req,slot:'R1'})};
+await run(junior,{...comment,body:'/setujui '+junior.body});
+assert.deepEqual(data.rows[id].j.R1,['b','c']);
+assert.equal(data.history.length,2);
+console.log('Public proposals passed');

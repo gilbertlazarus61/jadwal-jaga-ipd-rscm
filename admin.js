@@ -1,5 +1,5 @@
 // Drafts are local. GitHub checks repository write access on dispatch.
-export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh,stamp,esc}){
+export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh,stamp,esc,noteText}){
   const repo='https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm';
   const byId=id=>document.getElementById(id);
   byId('news').insertAdjacentHTML('afterend',`<details id="history"><summary>Riwayat perubahan <span id="historyCount"></span></summary>
@@ -13,7 +13,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     const source=(url,title)=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+\//.test(url)
       ?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+title+'</a>':title;
     byId('historyList').innerHTML=log.map(entry=>{
-      const items=entry.changes.map(([id,role,a,b,note])=>esc(shift(id)+' · '+show(role)+' — '+a+' → '+b+(note?' '+note:'')));
+      const items=entry.changes.map(([id,role,a,b,note])=>esc(shift(id)+' · '+show(role)+' — '+a+' → '+b+(note?' '+noteText(note):'')));
       for(const [name,old,url] of entry.links||[])items.push(esc(name)+' · '+source(old,'Sheet lama')+' → '+source(url,'Sheet baru'));
       for(const [id,role] of entry.resets||[])items.push(esc(shift(id)+' · '+show(role)+' kembali ke sumber'));
       for(const id of entry.added||[])items.push(esc('Shift ditambahkan · '+shift(id)));
@@ -97,7 +97,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
       if(r.reset)continue;
       if(typeof r.slot==='number'){
         row[r.slot]=r.person;
-        data.notes[keyOf(r)]=r.old?'(ganti '+dir[r.old][0]+')':'(penugasan admin)';
+        data.notes[keyOf(r)]=r.old?'(menggantikan '+dir[r.old][0]+')':'(penugasan admin)';
       }else if(r.person.length)row.j[r.slot]=r.person;
       else delete row.j[r.slot];
     }

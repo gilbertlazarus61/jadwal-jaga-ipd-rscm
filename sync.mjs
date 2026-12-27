@@ -1,3 +1,4 @@
+import {processQueue} from './queue.mjs';
 import fs from 'node:fs';
 import {applyRequest,publishEdits,recordHistory} from './request.mjs';
 const config=JSON.parse(fs.readFileSync('sources.json','utf8'));
@@ -102,7 +103,7 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
     rows[id]={}; manual[id]=[]; official[id]=[];
     for(let j=0;j<15;j++){
       const cell=row[j+3]||'', name=cell.split('\n')[1]?.split(' ·')[0].trim();
-      const note=cell.match(/\((?:tukar|ganti)[^)]*\)/i)?.[0];
+      const note=cell.match(/\((?:tukar|ganti|menggantikan)[^)]*\)/i)?.[0];
       if(note)notes[id+'/'+j]=note;
       manual[id][j]=!cell?'':norm(name)==='aleksandertryutomo'?'aleksandertryhutomo':lookup(name||cell.split('\n')[0],0);
     }
@@ -241,6 +242,17 @@ const actor=process.env.GITHUB_EVENT_NAME==='workflow_dispatch'
   ? '@'+process.env.GITHUB_ACTOR+(change?.refresh?' · termasuk sinkronisasi Sheet':change?'':' · sinkronisasi Sheet')
   : 'Sinkronisasi Sheet';
 recordHistory(data,before,config,change,positions,now,actor);
+if(mode==='jadwal'||mode==='semua'){
+  const officialChanges=data.changes===before.changes?[]:data.changes;
+  const snapshot=structuredClone(data);
+  try{
+    await processQueue(snapshot,positions,now,process.env.QUEUE_TOKEN);
+    if(Object.keys(snapshot.processed||{}).length>Object.keys(data.processed||{}).length){
+      snapshot.changes=[...officialChanges,...snapshot.changes];
+      Object.assign(data,snapshot);
+    }
+  }catch(err){console.warn('Antrean pengajuan ditunda',err.message)}
+}
 console.log(Object.keys(data.rows).length,'shift',Object.keys(data.p).length,'kontak');
 if(change?.links)fs.writeFileSync('sources.json',JSON.stringify(config,null,2));
 fs.writeFileSync('data.json',JSON.stringify(data));

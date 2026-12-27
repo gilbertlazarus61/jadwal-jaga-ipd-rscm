@@ -38,9 +38,11 @@ async function get(name){
   if(!r.ok)throw Error(name);
   return r.json();
 }
+const noteText=value=>String(value||'').replace(/\bganti\s+/gi,'menggantikan ');
 const isAdmin=/\/admin\/?(?:index\.html)?$/.test(location.pathname);
 async function start(){
   const [data,{sources}]=await Promise.all([get(isAdmin?'admin/data':'data'),get('sources')]);
+  const pending=new Map();
   const {p,rows}=data,keys=Object.keys(p),list=$('list'),rail=$('rail'),input=$('me');
   let selected=Object.hasOwn(p,localStorage.ipdMe)?localStorage.ipdMe:'',only=false,visible=[],active='',today=day();
   const label=k=>p[k][0]+' - '+p[k][2];
@@ -57,7 +59,7 @@ async function start(){
   const matches=(role,k)=>query&&searchKey((unit[role]?'':role)+' '+locationText(role)+' '+(p[k]?.slice(0,3).join(' ')||'')).includes(query);
   function announce(){
     const swaps=data.day===day()?data.swaps:[];
-    const lines=changes=>'<ul>'+changes.map(([id,role,a,b,note])=>'<li>'+esc(fmt(id.slice(0,10),{weekday:'short',day:'numeric',month:'numeric'})+(id.endsWith('W')?'':' '+id.at(-1))+' · '+show(role)+': '+a+' → '+b+(note?.includes('tukar')?' (tukar)':note?' (ganti)':''))+'</li>').join('')+'</ul>';
+    const lines=changes=>'<ul>'+changes.map(([id,role,a,b,note])=>'<li>'+esc(fmt(id.slice(0,10),{weekday:'short',day:'numeric',month:'numeric'})+(id.endsWith('W')?'':' '+id.at(-1))+' · '+show(role)+': '+a+' → '+b+(note?.includes('tukar')?' (tukar)':note?' '+noteText(note):''))+'</li>').join('')+'</ul>';
     $('badge').textContent='Perubahan jadwal hari ini · '+swaps.length;
     $('updated').textContent='Terakhir diperbarui '+stamp(data.updated);
     $('notice').innerHTML=(swaps.length?lines(swaps):'Belum ada perubahan jadwal yang diumumkan hari ini.')+
@@ -97,11 +99,15 @@ async function start(){
     function line(name,people,extra='',note=''){
       const mine=selected&&people.some(([k])=>k===selected);
       const found=people.some(([k,code])=>matches(code||name,k));
-      const adminAttr=isAdmin?' tabindex="0" data-edit="'+esc(pos.includes(name)?pos.indexOf(name):name)+'"':'';
+      const adminAttr=(isAdmin||people.some(([k])=>p[k]))?' tabindex="0" data-edit="'+esc(pos.includes(name)?pos.indexOf(name):name)+'"':'';
       return '<div'+adminAttr+' class="row '+(mine?'mine ':'')+(found?'hit':'')+'"><div class="pos">'+esc(show(name))+'<small>'+esc(extra)+'</small></div><div class="people">'+(people.map(([k,code])=>{
         if(!p[k])return '<i>Belum ada data</i>';
+        const proposal=pending.get(id+'/'+(code?'j/'+code:pos.indexOf(name)));
+        const waiting=proposal?.old===k;
+        const original=k;
+        if(waiting)k=proposal.next;
         const [nick,fullName,year]=p[k];
-        return '<div class="person"><div class="info"><b>'+esc(nick)+'</b> '+(code?'<small style="display:inline">'+esc(code)+'</small>':'')+(selected===k?' <span class="me">Saya</span>':'')+'<small>'+esc(fullName)+' · '+esc(year)+'</small>'+(note?'<em>'+esc(note)+'</em>':'')+'</div>'+wa(k,id,role)+'</div>';
+        return '<div class="person"><div class="info"><b>'+esc(nick)+'</b> '+(code?'<small style="display:inline">'+esc(code)+'</small>':'')+(selected===k?' <span class="me">Saya</span>':'')+'<small>'+esc(fullName)+' · '+esc(year)+'</small>'+(waiting?'<em class="pending">Pending – '+esc(proposal.note)+'</em><small>Petugas resmi · '+esc(p[original][0])+'</small>':note?'<em>'+esc(noteText(note))+'</em>':'')+'</div>'+wa(k,id,role)+'</div>';
       }).join('')||'<i>Tidak ada</i>')+'</div></div>';
     }
     const senior=i=>line(pos[i],[[r[i]]],unit[pos[i]]||'',data.notes[id+'/'+i]);
@@ -179,8 +185,8 @@ async function start(){
   renderRefs();
   $('sync').textContent='Jadwal diperiksa '+stamp(data.checked)+' · Kontak diperiksa '+stamp(data.contactsAt)+' · '+Object.keys(rows).length+' shift';
   suggest();announce();tick();setInterval(tick,1000);render();
-  if(isAdmin){
-    const moduleUrl=new URL('admin.js',import.meta.url);
+  {
+    const moduleUrl=new URL(isAdmin?'admin.js':'proposal.js',import.meta.url);
     moduleUrl.search=new URL(import.meta.url).search;
     const {setup}=await import(moduleUrl.href);
     const refresh=()=>{
@@ -188,7 +194,7 @@ async function start(){
       renderRefs();render(prev);
       if(visible.includes(prev))list.scrollTop=top;
     };
-    setup({data,sources,pos,show,full,times,waUrl,assignment,refresh,stamp,esc});
+    setup({data,sources,pos,show,full,times,waUrl,assignment,refresh,stamp,esc,noteText,pending});
   }
 }
 start().catch(e=>{console.error(e);$('list').textContent='Jadwal gagal dimuat. Silakan muat ulang halaman.'});

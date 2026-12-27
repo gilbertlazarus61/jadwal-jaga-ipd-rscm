@@ -47,3 +47,13 @@ Khusus pemilik yang ingin menyimpan langsung, buat [fine-grained token](https://
 Tanpa token, pilih **Salin draf** dan buka [Jadwal IPD](https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm/actions/workflows/jadwal.yml). Pilih **Run workflow** di main, tempel JSON ke **Draf admin**, jalankan dan muat ulang admin setelah selesai.
 
 GitHub memeriksa hak tulis saat workflow dijalankan. Sistem memeriksa identitas pemicu dan data awal setiap pos sebelum menerbitkan. Jika gagal, periksa status Actions dan muat ulang untuk meninjau konflik. Halaman admin dapat dilihat publik. Koreksi tersimpan di GitHub dan Google Sheets hanya dibaca. Publikasi berjalan segera melalui Actions tanpa issue. Tunggu Pages selesai agar pengunjung melihat hasilnya.
+
+## Pengajuan dari halaman publik
+
+Klik nama, pilih pengganti dan tekan **Ajukan Perubahan**. Masuk ke GitHub dan klik **Create issue** tanpa mengedit isi formulir. Hanya satu penggantian per pengajuan. Jangan sertakan data lain. Akun dan isi usulan terlihat publik. Jika formulir ditutup sebelum dikirim, tidak ada perubahan.
+
+Panel menampilkan calon pengganti dan WhatsApp-nya dengan tanda Pending serta nama petugas resmi. Filter shift tetap berdasarkan jadwal resmi. Klik panel pending untuk membuka issue. Jika GitHub tidak dapat diakses, tampilan status mungkin tertunda.
+
+Pemilik atau collaborator memeriksa [antrean](https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm/issues). Cocokkan tanggal, shift, pos, petugas lama dan pengganti pada isi JSON dengan jadwal. Untuk menyetujui, tulis komentar `/setujui ` diikuti seluruh JSON asli dalam satu baris tanpa tanda kutip tambahan. Perubahan isi setelah persetujuan memerlukan persetujuan baru. Tutup issue untuk menolak atau membatalkan sebelum sinkronisasi.
+
+Sinkronisasi jadwal otomatis atau manual memproses pengajuan yang disetujui setelah membaca Sheet. Publikasi admin dan sinkronisasi kontak saja tidak memproses antrean. Usulan yang sudah diterapkan diabaikan lewat nomor issue dan boleh ditutup. Periksa 100 issue terbuka terbaru dan maksimal 100 komentar per usulan. Koreksi tersimpan seperti koreksi admin dan dapat dilepas dengan **Kembali ke sumber**.
