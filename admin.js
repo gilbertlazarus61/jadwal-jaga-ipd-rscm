@@ -1,7 +1,27 @@
 // Drafts are local. GitHub checks repository write access on dispatch.
-export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh}){
+export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh,stamp,esc}){
   const repo='https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm';
   const byId=id=>document.getElementById(id);
+  byId('news').insertAdjacentHTML('afterend',`<details id="history"><summary>Riwayat perubahan <span id="historyCount"></span></summary>
+<div id="historyList"></div>
+<a href="https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm/commits/main/" target="_blank" rel="noopener noreferrer">Arsip GitHub ↗</a></details>`);
+  // The admin log always reflects published data, even during local edits.
+  function renderHistory(){
+    const log=data.history??(data.changes.length?[{at:data.updated,by:'Arsip sebelumnya',changes:data.changes}]:[]);
+    byId('historyCount').textContent=log.length?stamp(log[0].at):'';
+    const shift=id=>full(id)+' · '+times[id.at(-1)];
+    const source=(url,title)=>/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+\//.test(url)
+      ?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+title+'</a>':title;
+    byId('historyList').innerHTML=log.map(entry=>{
+      const items=entry.changes.map(([id,role,a,b,note])=>esc(shift(id)+' · '+show(role)+' — '+a+' → '+b+(note?' '+note:'')));
+      for(const [name,old,url] of entry.links||[])items.push(esc(name)+' · '+source(old,'Sheet lama')+' → '+source(url,'Sheet baru'));
+      for(const [id,role] of entry.resets||[])items.push(esc(shift(id)+' · '+show(role)+' kembali ke sumber'));
+      for(const id of entry.added||[])items.push(esc('Shift ditambahkan · '+shift(id)));
+      for(const id of entry.removed||[])items.push(esc('Shift dihapus · '+shift(id)));
+      return '<section><b>'+esc(stamp(entry.at))+'</b><small>'+esc(entry.by)+'</small><ul>'+items.map(s=>'<li>'+s+'</li>').join('')+'</ul></section>';
+    }).join('')||'Belum ada perubahan.';
+  }
+  renderHistory();
   const dir=data.p;
   const box=document.createElement('dialog');
   box.className='adminBox';
@@ -105,7 +125,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
   }
   function authorize(){
     open('Simpan seluruh perubahan');
-    node('p','Pemilik dan collaborator dapat menerbitkan lewat akun GitHub masing-masing. Nama akun dan perubahan akan tampil di riwayat publik.');
+    node('p','Pemilik dan collaborator dapat menerbitkan lewat akun GitHub masing-masing. Nama akun dan perubahan tercatat di riwayat admin dan repositori publik.');
     node('p','Salin draf, buka GitHub Actions, lalu pilih Run workflow pada main. Tempel ke Draf admin dan jalankan. Setelah berhasil, muat ulang jadwal.');
     const error=node('p','');error.setAttribute('role','alert');
     button('Salin draf',async()=>{

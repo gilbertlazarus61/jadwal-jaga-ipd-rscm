@@ -62,6 +62,9 @@ jobs:
           version=$(git rev-parse --short HEAD)
           sed -i "s/style.css/style.css?v=$version/;s/app.js/app.js?v=$version/" public/index.html
           mkdir public/admin
+          cp data.json public/admin/data.json
+          node -e "const fs=require('node:fs'),d=require('./data.json');delete d.history;fs.writeFileSync('public/data.json',JSON.stringify(d))"
+          node -e "const assert=require('node:assert/strict'),d=require('./public/data.json'),a=require('./public/admin/data.json');assert(!('history' in d));assert.deepEqual(d.changes,a.changes);assert.deepEqual(d.swaps,a.swaps);assert.deepEqual(a,require('./data.json'))"
           sed 's|<html lang="id">|<html lang="id"><base href="../">|' public/index.html > public/admin/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
