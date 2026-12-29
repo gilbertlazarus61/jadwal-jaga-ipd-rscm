@@ -34,7 +34,15 @@ function theme(dark){
 theme(localStorage.ipdTheme?localStorage.ipdTheme==='dark':matchMedia('(prefers-color-scheme: dark)').matches);
 $('theme').onclick=()=>{theme(!document.documentElement.classList.contains('dark'));localStorage.ipdTheme=document.documentElement.classList.contains('dark')?'dark':'light'};
 async function get(name){
-  const r=await fetch(name+'.json?v='+new URL(import.meta.url).searchParams.get('v'),{cache:'no-cache'});
+  if(name==='admin/data'&&new URLSearchParams(location.search).has('latest')){
+    try{
+      const fresh=await fetch('https://api.github.com/repos/gilbertlazarus61/jadwal-jaga-ipd-rscm/contents/data.json?ref=main',{
+        cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(9000)
+      });
+      if(fresh.ok){const snapshot=await fresh.json();if(snapshot.rows&&snapshot.p)return snapshot}
+    }catch{}
+  }
+  const r=await fetch(name+'.json?v='+(isAdmin?Date.now():new URL(import.meta.url).searchParams.get('v')),{cache:isAdmin?'no-store':'no-cache'});
   if(!r.ok)throw Error(name);
   return r.json();
 }
@@ -101,7 +109,7 @@ async function start(){
       const found=people.some(([k,code])=>matches(code||name,k));
       const adminAttr=(isAdmin||people.some(([k])=>p[k]))?' tabindex="0" data-edit="'+esc(pos.includes(name)?pos.indexOf(name):name)+'"':'';
       return '<div'+adminAttr+' class="row '+(mine?'mine ':'')+(found?'hit':'')+'"><div class="pos">'+esc(show(name))+'<small>'+esc(extra)+'</small></div><div class="people">'+(people.map(([k,code])=>{
-        if(!p[k])return '<i>Belum ada data</i>';
+        if(!p[k])return '<i>Belum ada data</i>'+(note?'<small>'+esc(note)+'</small>':'');
         const proposal=pending.get(id+'/'+(code?'j/'+code:pos.indexOf(name)));
         const waiting=proposal?.old===k;
         const original=k;

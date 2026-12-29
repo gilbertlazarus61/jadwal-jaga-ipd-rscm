@@ -40,3 +40,15 @@ const before={changes:[],rows:data.rows};
 recordHistory(data,before,config,{items:[links,senior]},['COW'],data.updated,'@editor');
 recordHistory(data,data,config,null,['COW'],data.updated,'Sync');
 if(data.history.length!==1||data.history[0].by!=='@editor'||data.history[0].links.length!==1||data.history[0].changes.length!==2)throw Error('History failed');
+
+const retry=applyRequest(event([senior,junior]),data,config);
+if(retry.items.length)throw Error('Duplicate batch');
+const stale=event([senior,{...junior,old:['a'],person:['b']}]);
+stale.inputs.batch=stale.inputs.batch.replace('00000000-','11111111-');
+const mixed=applyRequest(stale,structuredClone(data),structuredClone(config));
+if(mixed.items.length!==1||mixed.items[0].slot!=='R1')throw Error('Partial retry');
+const copy=structuredClone(data);
+copy.rows[id][0]='';
+let conflict=false;
+try{applyRequest(stale,copy,structuredClone(config))}catch(e){conflict=e.message.includes('Konflik '+id+' CoW')}
+if(!conflict||copy.lastBatch!==data.lastBatch)throw Error('Stale batch overwrote newer assignment');

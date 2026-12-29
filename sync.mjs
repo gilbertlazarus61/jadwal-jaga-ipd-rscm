@@ -183,9 +183,17 @@ function schedule(t,p,year,prev={},now=new Date().toISOString()){
       const pinned=m&&(notes[key]||(!before&&o&&m!==o)||(before&&last!==m)||prev.locks?.[key]);
       if(pinned)locks[key]=true;
       const edit=prev.admin?.[key];
-      const v=edit?edit.person:pinned?m:o||m||'';
+      let v=edit?edit.person:pinned?m:o||m||'';
       if(edit)notes[key]=edit.note;
-      if(v.startsWith('?'))throw Error('Cek identitas '+id+' '+positions[j]+' '+v);
+      if(v.startsWith('?')){
+        // Retain the last known assignment only for this unresolved cell.
+        const raw=v.slice(1).trim();
+        const candidates=raw.split('/').map(s=>s.trim());
+        const known=candidates.length>1&&candidates.every(s=>all.some(k=>norm(p[k][0])===norm(s)));
+        v=before?.[j]&&Object.hasOwn(p,before[j])?before[j]:'';
+        notes[key]='Perlu konfirmasi'+(known?' · '+candidates.join(' / '):'')+(v?' · Nama terakhir ditampilkan':'');
+        console.warn('Perlu konfirmasi',id,positions[j]);
+      }
       if(before&&before[j]&&!v)warnings.push('Belum ada data '+id+' '+positions[j]);
       out[j]=v;
       if(before&&before[j]!==v)changes.push([id,positions[j],label(before[j]),label(v),notes[key]||'']);

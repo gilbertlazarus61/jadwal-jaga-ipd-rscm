@@ -49,7 +49,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
   const buttons=node('div','',panel);
   const undo=button('Urungkan',()=>{drafts.delete([...drafts.keys()].at(-1));paint()},buttons);
   const review=button('Tinjau',()=>reviewDraft(),buttons);
-  const save=button('Save changes',()=>token?publish():authorize(),buttons);
+  const save=button('Save changes',()=>prepareSave(),buttons);
   save.className='applyEdit';
   let token='',busy=false,nonce='',conflict=false;
   const workflow=repo+'/actions/workflows/jadwal.yml';
@@ -58,6 +58,38 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
   const keyOf=r=>r.links?'links':r.id+'/'+r.slot;
   const current=r=>typeof r.slot==='number'?base[r.id]?.[r.slot]:base[r.id]?.j[r.slot]||[];
   const batch=()=>JSON.stringify({version:2,items:[...drafts.values()],nonce});
+  // Preserve edits across reloads. Discard only targets already present in main.
+  function reconcile(){
+    for(const [key,r] of drafts){
+      if(r.links){
+        r.links=r.links.filter(([i,,url])=>urls[i]!==url);
+        if(!r.links.length)drafts.delete(key);
+      }else if(base[r.id]&&!r.reset&&same(current(r),r.person))drafts.delete(key);
+    }
+  }
+  async function prepareSave(){
+    if(busy)return;
+    lock(true);
+    status.textContent='Memeriksa jadwal terbaru…';
+    try{
+      const response=await fetch(api.replace(/actions$/,'contents/data.json?ref=main'),{
+        cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(9000)
+      });
+      if(!response.ok)throw Error();
+      const latest=await response.json();
+      if(!latest.rows||!latest.p)throw Error();
+      const changed=[...drafts.values()].some(r=>!r.links&&(!latest.rows[r.id]||!same(current(r),typeof r.slot==='number'?latest.rows[r.id][r.slot]:latest.rows[r.id].j[r.slot]||[])));
+      if(changed){
+        // Reload the entire snapshot together so contact and filter indexes remain consistent.
+        remember();
+        location.replace(location.pathname+'?latest='+Date.now());
+        return;
+      }
+    }catch{ /* The workflow still checks every slot when GitHub is unavailable. */ }
+    lock(false);
+    status.textContent='Pratinjau lokal';
+    if(token)publish();else authorize();
+  }
   function remember(){
     try{
       if(drafts.size)sessionStorage.setItem(storageKey,batch());
@@ -103,7 +135,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     }
     panel.hidden=!total;
     count.textContent=total+' perubahan belum disimpan';
-    status.textContent=conflict?'Sumber berubah. Tinjau dan hapus draf yang bentrok.':([...drafts.values()].some(r=>r.reset||r.links)?'Data dari Sheet dimuat saat disimpan.':'Pratinjau lokal');
+    status.textContent=conflict?'Pilih Tinjau untuk memeriksa perubahan terbaru.':([...drafts.values()].some(r=>r.reset||r.links)?'Data dari Sheet dimuat saat disimpan.':'Pratinjau lokal');
     save.disabled=conflict;
     remember();refresh();
   }
@@ -117,7 +149,14 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
       }else{
         node('strong',full(r.id)+' · '+times[r.id.at(-1)]+' · '+(typeof r.slot==='number'?show(pos[r.slot]):r.slot),card);
         node('p',describe(r.old)+' → '+(r.reset?'Kembali ke sumber saat disimpan':describe(r.person)),card);
-        if(!same(r.old,current(r)))node('b','Jadwal sudah berubah.',card);
+        if(!base[r.id]||!same(r.old,current(r))){
+          node('b','Saat ini · '+(base[r.id]?describe(current(r)):'Shift tidak tersedia'),card);
+          if(base[r.id]&&!r.reset&&typeof r.slot==='number'){
+            button('Ganti '+describe(current(r))+' dengan '+describe(r.person),()=>{
+              r.old=current(r);box.close();paint();
+            },card);
+          }else node('p','Batalkan draf pos ini lalu pilih ulang dari jadwal terbaru.',card);
+        }
       }
       button('Batalkan',()=>{drafts.delete(key);box.close();paint()},card);
     }
@@ -183,7 +222,10 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     if(pending.nonce===data.lastBatch){remember();return}
     nonce=pending.nonce;
     for(const r of pending.items)drafts.set(keyOf(r),r);
+    reconcile();
     paint(true);
+    if(conflict)reviewDraft();
+    else if(!drafts.size)node('span','Perubahan sudah tercatat.',strip);
   }
   function actions(title,prepare){
     const error=node('p','');error.setAttribute('role','alert');

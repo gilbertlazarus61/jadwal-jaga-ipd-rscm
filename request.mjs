@@ -10,22 +10,24 @@ export function applyRequest(event,data,config,runner=process.env){
   const {version,items,nonce}=JSON.parse(event.inputs.batch);
   if(version!==2||!Array.isArray(items)||!items.length||items.length>300||
      !/^[a-f0-9-]{36}$/.test(nonce))throw Error('Format draf tidak valid');
-  if(data.lastBatch===nonce)throw Error('Draf sudah diterapkan');
+  if(data.lastBatch===nonce)return {links:false,refresh:false,items:[]};
   const draft=structuredClone(data), cfg=structuredClone(config);
-  const seen=new Set();
+  const seen=new Set(),pending=[];
   let links=false,refresh=false;
   for(const req of items){
     const key=req.links?'links':req.id+'/'+req.slot;
     if(seen.has(key))throw Error('Pos ganda');
     seen.add(key);
     const type=applyItem(req,draft,cfg);
+    if(type==='done')continue;
+    pending.push(req);
     if(type==='links')links=true;
     if(type!=='schedule')refresh=true;
   }
   data.admin=draft.admin||{};
   data.lastBatch=nonce;
   config.sources=cfg.sources;
-  return {links,refresh,items};
+  return {links,refresh,items:pending};
 }
 function applyItem(req,data,config){
   function check(ok,reason){if(!ok)throw Error(reason)}
@@ -44,7 +46,16 @@ function applyItem(req,data,config){
   check(senior||(typeof slot==='string'&&/^(7[ABC]|[RB][12]|TG[ABC])$/.test(slot)),'Pos tidak valid');
   const key=id+'/'+(senior?slot:'j/'+slot);
   const current=senior?row[slot]:(row.j[slot]||[]);
-  check(JSON.stringify(current)===JSON.stringify(old),'Jadwal sudah berubah, muat ulang');
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(!reset&&same(current,person)){
+    console.log('Sudah sesuai',id,slot);
+    return 'done';
+  }
+  if(!same(current,old)){
+    const describe=v=>(Array.isArray(v)?v:[v]).map(k=>data.p[k]?.[0]||'–').join(', ')||'–';
+    const role=senior?['CoW','Ruang 1','Ruang 2','Ruang 3','Ruang 5','Ruang 6','Ruang 7','Ruang 8','IGD 1','IGD 2R','IGD 2B','IGD 3','IGD 4','IGD 7','IGD 8'][slot]:slot;
+    throw Error('Konflik '+id+' '+role+' | awal '+describe(old)+' | sekarang '+describe(current)+' | tujuan '+(reset?'sumber':describe(person))+'. Buka Tinjau di admin.');
+  }
   data.admin??={};
   if(reset){
     check(Object.hasOwn(data.admin,key),'Tidak ada koreksi untuk dilepas');
@@ -67,6 +78,7 @@ function applyItem(req,data,config){
 
 // A roster-only save does not need Sheets. Reconciliation runs on the usual schedule.
 export function publishEdits(data,items,positions,now){
+  if(!items.length)return;
   const changes=[];
   const name=k=>data.p[k]?.[0]||'–';
   const names=a=>a.map(name).join(', ')||'–';
