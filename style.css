@@ -143,3 +143,22 @@ body:has(.savePanel:not([hidden])){padding-bottom:185px}
 .info .pending{display:block;width:fit-content;margin:4px 0;padding:3px 7px;background:var(--yellow);color:var(--gold);border:1px solid var(--edge);border-radius:6px;font-weight:700}
 #proposals{font-size:13px;color:var(--muted);margin:10px 2px}
 #proposals a,.adminBox .proposalLink{color:var(--accent)}
+
+#syncAlerts{background:#ffe4ed;color:#802044;border:1px solid #f1a9c1;border-radius:13px;padding:13px 16px;margin-top:9px;overflow-wrap:anywhere}
+#syncAlerts ul{padding-left:18px;margin:5px 0 0}
+#syncAlerts a{color:inherit;text-decoration:underline}
+#bulkDock{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom) + var(--saveHeight,0px));z-index:48;width:min(365px,calc(100vw - 24px));max-height:calc(100dvh - 32px - var(--saveHeight,0px));overflow:auto;border-radius:15px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 38px #001a3233}
+#bulkDock:has(.bulkBody[hidden]){width:fit-content}
+.bulkHandle,.bulkButtons{display:flex;align-items:center;gap:8px}
+.bulkHandle{background:#104946;color:#fff;cursor:grab;touch-action:none;user-select:none;padding:8px 10px;position:sticky;top:0}
+.bulkHandle strong{flex:1;padding:0 10px 0 3px}
+.bulkHandle button{font-size:20px;line-height:1;color:white;border:0;border-radius:9px;background:#ffffff1c;min-height:32px;padding:4px;width:32px}
+.bulkBody{padding:13px}
+.bulkBody textarea{display:block;width:100%;font:14px/1.5 system-ui;resize:vertical;min-height:80px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:10px}
+.bulkBody small{display:block;color:var(--muted);margin:8px 0 12px}
+.bulkButtons button{font-size:13px;flex:1;padding:7px 5px}
+.bulkButtons .applyEdit{background:#08654e;color:white}
+.bulkReport:not(:empty){margin-top:10px;max-height:22dvh;overflow:auto;font-size:13px;overflow-wrap:anywhere}
+.bulkReport div{margin-top:6px;border-top:1px solid var(--line);padding:5px}
+.bulkBad{background:#ffe4ed;color:#802044;border-radius:6px}
+@media(max-width:550px){#bulkDock{right:10px;bottom:calc(10px + env(safe-area-inset-bottom) + var(--saveHeight,0px))}.bulkBody textarea{font-size:16px}}

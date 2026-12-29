@@ -1,3 +1,4 @@
+import {parseBulk} from './bulk.mjs';
 // Drafts are local. GitHub checks repository write access on dispatch.
 export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh,stamp,esc,noteText}){
   const repo='https://github.com/gilbertlazarus61/jadwal-jaga-ipd-rscm';
@@ -96,7 +97,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
       else sessionStorage.removeItem(storageKey);
     }catch{status.textContent='Draf hanya tersimpan di halaman ini.'}
   }
-  function stage(req){
+  function stage(req,defer=false){
     if(busy)throw Error('Tunggu hingga penyimpanan selesai.');
     if(req.links){
       for(const [i,,url] of req.links)sources[i].url=url;
@@ -105,7 +106,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     const key=keyOf(req);
     drafts.delete(key);
     if(req.links?req.links.length:req.reset||!same(req.person,req.old))drafts.set(key,req);
-    paint();
+    if(!defer)paint();
   }
   function paint(restore=false){
     if(!restore)nonce=crypto.randomUUID();
@@ -137,7 +138,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     count.textContent=total+' perubahan belum disimpan';
     status.textContent=conflict?'Pilih Tinjau untuk memeriksa perubahan terbaru.':([...drafts.values()].some(r=>r.reset||r.links)?'Data dari Sheet dimuat saat disimpan.':'Pratinjau lokal');
     save.disabled=conflict;
-    remember();refresh();
+    remember();refresh();saveError="";alerts();
   }
   const describe=v=>(Array.isArray(v)?v:[v]).map(k=>dir[k]?.[0]||'–').join(', ')||'–';
   function reviewDraft(){
@@ -185,7 +186,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     }).className='applyEdit';
   }
   function lock(state){
-    busy=state;save.disabled=undo.disabled=review.disabled=sourceBtn.disabled=state;
+    busy=state;process.disabled=state;save.disabled=undo.disabled=review.disabled=sourceBtn.disabled=state;
     list.toggleAttribute('aria-busy',state);
   }
   async function publish(){
@@ -213,7 +214,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
         }
       }
       throw Error('Belum terkonfirmasi. Periksa Status publikasi sebelum mencoba lagi.');
-    }catch(e){token='';status.textContent=e.message;lock(false)}
+    }catch(e){token='';status.textContent=e.message;saveError=e.message;alerts();lock(false)}
   }
   function restoreDraft(){
     let pending;
@@ -336,6 +337,117 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
   node('a','Status publikasi ↗',strip).href=repo+'/actions';
   tools.before(strip);
   const list=byId('list');
+  // Show unresolved source cells, active draft conflicts and the last failed run per mode.
+  const alertBox=document.createElement('section');
+  alertBox.id='syncAlerts';alertBox.hidden=true;alertBox.setAttribute('role','status');
+  byId('history').after(alertBox);
+  let failedRuns=[],saveError='';
+  function alerts(){
+    const messages=[];
+    for(const [key,note] of Object.entries(data.notes||{})){
+      if(!note.startsWith('Perlu konfirmasi'))continue;
+      const [id,slot]=key.split('/');
+      messages.push(full(id)+' · '+times[id.at(-1)]+' · '+show(pos[slot])+' — '+note);
+    }
+    for(const warning of data.warnings||[]){
+      const name=warning.match(/^Periksa nama (.*?) \(sumber /)?.[1];
+      if(!name||!messages.some(m=>m.includes(name)))messages.push(warning);
+    }
+    if(conflict){
+      for(const r of drafts.values()){
+        if(r.links){if(r.links.some(([i,old])=>old!==urls[i]))messages.push('Link Sheet berubah. Periksa draf sumber.')}
+        else if(!base[r.id]||!same(r.old,current(r)))messages.push(full(r.id)+' · '+times[r.id.at(-1)]+' · '+(pos[r.slot]||r.slot)+' — '+describe(r.old)+' sudah berubah menjadi '+describe(current(r))+'. Pilih Tinjau.');
+      }
+    }
+    if(saveError)messages.push(saveError);
+    alertBox.hidden=!messages.length&&!failedRuns.length;
+    alertBox.replaceChildren();
+    if(alertBox.hidden)return;
+    node('strong','Perlu diperiksa',alertBox);
+    const ul=node('ul','',alertBox);
+    for(const message of new Set(messages))node('li',message,ul);
+    for(const [mode,id] of failedRuns){
+      const link=node('a',mode+' gagal · Lihat log GitHub ↗',node('li','',ul));
+      link.href=repo+'/actions/runs/'+id;link.target='_blank';link.rel='noopener noreferrer';
+    }
+  }
+  async function checkRuns(){
+    if(document.hidden)return;
+    try{
+      const response=await fetch(api+'/workflows/jadwal.yml/runs?branch=main&per_page=50',{cache:'no-store'});
+      if(!response.ok)return;
+      const {workflow_runs:runs}=await response.json();
+      const seen=new Set(),issues=[];
+      for(const run of runs){
+        const label=run.display_title;
+        if(!['Sinkronisasi jadwal','Sinkronisasi kontak','Sinkronisasi semua','Penyimpanan admin','Publikasi situs'].includes(label)||run.status!=='completed'||seen.has(label)||!['success','failure','timed_out'].includes(run.conclusion))continue;
+        seen.add(label);
+        if(run.conclusion!=='success'&&Number.isSafeInteger(run.id))issues.push([label,run.id]);
+        if(label==='Sinkronisasi semua'&&run.conclusion==='success'){seen.add('Sinkronisasi jadwal');seen.add('Sinkronisasi kontak')}
+      }
+      failedRuns=issues;alerts();
+    }catch{}
+  }
+  alerts();checkRuns();setInterval(checkRuns,300000);
+
+  const dock=node('aside','',document.body);dock.id='bulkDock';
+  const handle=node('div','',dock);handle.className='bulkHandle';
+  node('strong','⠿  Edit massal',handle);
+  const content=node('div','',dock);content.className='bulkBody';
+  const toggle=button('−',()=>minimize(!content.hidden),handle);
+  toggle.setAttribute('aria-label','Minimalkan atau buka editor');
+  const hide=button('×',()=>{dock.hidden=true;reopen.hidden=false},handle);
+  hide.setAttribute('aria-label','Sembunyikan editor');
+  const reopen=button('Edit massal',()=>{reopen.hidden=true;dock.hidden=false;minimize(false)},strip);
+  reopen.hidden=true;
+  const area=node('textarea','',content);area.rows=6;
+  area.setAttribute('aria-label','Daftar perubahan jadwal');
+  area.placeholder='30 des: Rizani (jaga 3 ruangan)\nJaga Ranap 30/12/26\nMba Eunike → Mba Dewi';
+  node('small','Tambahkan Pagi atau Malam bila ada dua shift. Periksa hasil sebelum Save changes.',content);
+  const actionsRow=node('div','',content);actionsRow.className='bulkButtons';
+  const process=button('Proses daftar',processList,actionsRow);process.className='applyEdit';
+  button('Bersihkan teks',()=>{area.value='';output.replaceChildren();area.focus()},actionsRow);
+  const output=node('div','',content);output.setAttribute('role','status');output.className='bulkReport';
+  function processList(){
+    if(busy)return;
+    output.replaceChildren();
+    const {edits,reports}=parseBulk(area.value,data,pos);
+    let n=0;
+    for(const {line,label,id,slot,person,old} of edits){
+      if(drafts.has(id+'/'+slot)){reports.push({line,message:'Sudah ada draf untuk pos ini. Tinjau dahulu.',bad:true});continue}
+      if(drafts.size>=300){reports.push({line,message:'Batas 300 draf tercapai',bad:true});continue}
+      stage({id,slot,person,old},true);n++;
+      reports.push({line,message:label});
+    }
+    if(n)paint();
+    const bad=reports.filter(r=>r.bad).length;
+    node('strong',n+' draf baru · '+bad+' gagal · '+(reports.length-bad-n)+' dilewati',output);
+    for(const r of reports.sort((a,b)=>a.line-b.line)){
+      const message=node('div','Baris '+r.line+' · '+r.message,output);
+      if(r.bad)message.className='bulkBad';
+    }
+    fit();
+  }
+  function minimize(state){
+    content.hidden=state;toggle.textContent=state?'+':'−';toggle.setAttribute('aria-expanded',String(!state));fit();
+  }
+  function place(x,y){
+    dock.style.right='auto';dock.style.bottom='auto';
+    dock.style.left=Math.max(4,Math.min(x,innerWidth-dock.offsetWidth-4))+'px';
+    dock.style.top=Math.max(4,Math.min(y,innerHeight-dock.offsetHeight-4))+'px';
+  }
+  function fit(){if(!dock.hidden&&dock.style.left)place(dock.offsetLeft,dock.offsetTop)}
+  let drag;
+  handle.onpointerdown=e=>{
+    if(e.target.closest('button')||e.button!==0)return;
+    const rect=dock.getBoundingClientRect();
+    drag=[e.clientX-rect.left,e.clientY-rect.top];handle.setPointerCapture(e.pointerId);
+  };
+  handle.onpointermove=e=>{if(drag)place(e.clientX-drag[0],e.clientY-drag[1])};
+  handle.onlostpointercapture=handle.onpointercancel=handle.onpointerup=()=>{drag=null};
+  addEventListener('resize',fit);
+  new ResizeObserver(()=>{dock.style.setProperty('--saveHeight',panel.hidden?'0px':panel.offsetHeight+10+'px');fit()}).observe(panel);
+  minimize(false);
   restoreDraft();
   list.addEventListener('click',e=>{
     const row=e.target.closest('[data-edit]');
