@@ -83,7 +83,7 @@ export function detectPeriod(input,period,prev,failed,warnings){
     const plain=s.replace(/(?:\s*(pagi|malam|[PM]))$/i,'').trim();
     const d=/^\d\d?$/.test(plain)?(prefix&&parse(prefix+pad(plain),last)):parse(plain,last);
     if(!d||Math.abs(Date.parse(d)-Date.parse(anchor))>366*day){
-      if(c>=2&&/\d/.test(s)){failed.add(1);warnings.push('Periksa tanggal Ikutan · '+s.slice(0,32))}
+      if(c>=2&&/^\d{1,5}(?:$|[\s./-])/.test(plain)){failed.add(1);warnings.push('Periksa tanggal Ikutan · '+s.slice(0,32))}
       grid[1][c]='';return;
     }
     dates.push(d);last=d;grid[1][c]=d+(suffix||'W');

@@ -55,3 +55,7 @@ const us=empty();
 us[2]=[['','','','04/12/2027','A'],['','','','04/13/2027','B']];
 assert.equal(run(us).tod.start,'2027-04-12');
 console.log('Deteksi TOD dan batas manual berhasil diuji');
+
+const summary=empty();
+summary[1]=[['','','Januari 2027'],['','','4','7A','7B','7C'],['1','B','7A']];
+assert(!run(summary).warnings.some(w=>w.includes('Periksa tanggal Ikutan')));
