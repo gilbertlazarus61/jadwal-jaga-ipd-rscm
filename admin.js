@@ -15,6 +15,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
       ?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+title+'</a>':title;
     byId('historyList').innerHTML=log.map(entry=>{
       const items=entry.changes.map(([id,role,a,b,note])=>esc(shift(id)+' · '+show(role)+' — '+a+' → '+b+(note?' '+noteText(note):'')));
+      if(entry.period)items.push('Periode TOD · '+esc(rangeText(entry.period.old))+' → '+esc(rangeText(entry.period.value)));
       for(const [name,old,url] of entry.links||[])items.push(esc(name)+' · '+source(old,'Sheet lama')+' → '+(url?source(url,'Sheet baru'):'Tanpa tautan'));
       for(const [id,role] of entry.resets||[])items.push(esc(shift(id)+' · '+show(role)+' kembali ke sumber'));
       for(const id of entry.added||[])items.push(esc('Shift ditambahkan · '+shift(id)));
@@ -41,6 +42,8 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     box.showModal();
   }
   const base=structuredClone(data.rows), originalNotes={...data.notes};
+  const originalPeriod=data.tod?.override||null;
+  function rangeText(v){return v?v.start+' – '+v.end:'Otomatis'}
   const urls=sources.map(s=>s.url),drafts=new Map();
   const storageKey='ipd-admin-batch-v2';
   const panel=node('aside','',document.body);
@@ -64,7 +67,8 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     for(const [key,r] of drafts){
       if(r.links){
         r.links=r.links.filter(([i,,url])=>urls[i]!==url);
-        if(!r.links.length)drafts.delete(key);
+        if(r.period&&same(r.period.value,originalPeriod))delete r.period;
+        if(!r.links.length&&!r.period)drafts.delete(key);
       }else if(base[r.id]&&!r.reset&&same(current(r),r.person))drafts.delete(key);
     }
   }
@@ -105,7 +109,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     }else req.old=current(req);
     const key=keyOf(req);
     drafts.delete(key);
-    if(req.links?req.links.length:req.reset||!same(req.person,req.old))drafts.set(key,req);
+    if(req.links?(req.links.length||req.period):req.reset||!same(req.person,req.old))drafts.set(key,req);
     if(!defer)paint();
   }
   function paint(restore=false){
@@ -117,7 +121,8 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     let total=0;
     for(const r of drafts.values()){
       if(r.links){
-        total+=r.links.length;
+        total+=r.links.length+(r.period?1:0);
+        if(r.period&&!same(r.period.old,originalPeriod))conflict=true;
         for(const [i,old,url] of r.links){
           if(urls[i]!==old||url!==''&&!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{15,100}\/edit\?gid=\d{1,12}$/.test(url)){conflict=true;continue}
           sources[i].url=url;
@@ -146,6 +151,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     for(const [key,r] of drafts){
       const card=node('div','');card.className='draftItem';
       if(r.links){
+        if(r.period)node('p','Periode TOD → '+rangeText(r.period.value),card);
         for(const [i,,url] of r.links)node('p',sources[i].label+' → '+(url||'Tanpa tautan'),card);
       }else{
         node('strong',full(r.id)+' · '+times[r.id.at(-1)]+' · '+(typeof r.slot==='number'?show(pos[r.slot]):r.slot),card);
@@ -239,10 +245,24 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
   function sourcesDialog(){
     open('Sumber jadwal');
     node('p','Tempel tautan tab Google Sheets yang dapat dibaca publik. Jika gid tidak ada, tab pertama digunakan. Kosongkan link yang belum ada. Pertahankan susunan kolom. Tanggal mengikuti Sheet dan periode TOD.');
+    const staged=drafts.get('links')?.period;
+    const chosen=staged?staged.value:originalPeriod;
+    node('p','TOD terakhir · '+rangeText(data.tod)+' · '+(originalPeriod?'Manual':'Otomatis'));
+    node('p','Rentang tiap Sheet dihitung ulang setelah Save changes. Gunakan batas manual jika rentang tidak sesuai.');
+    const toggle=node('input','',node('label','Tentukan periode TOD secara manual '));
+    toggle.type='checkbox';toggle.checked=!!chosen;toggle.style.width='auto';
+    const start=node('input','',node('label','Mulai')),end=node('input','',node('label','Sampai'));
+    start.type=end.type='date';
+    start.value=chosen?.start||data.tod?.start||'';
+    end.value=chosen?.end||data.tod?.end||'';
+    toggle.onchange=()=>{start.disabled=end.disabled=!toggle.checked};
+    toggle.onchange();
     const fields=[];
     for(const [i,name] of [[6,'CoW'],[2,'Jaga 1'],[3,'Jaga 2'],[4,'Jaga 3'],[7,'Jaga IMET'],[5,'Tahap 1'],[1,'Ikutan']]){
       const label=node('label',name),field=node('input','',label);
       field.type='url';field.value=sources[i].url;field.placeholder='Belum ada link';
+      const r=data.tod?.ranges?.[i];
+      node('small',!field.value?'Tanpa tautan':field.value!==urls[i]?'Menunggu penyimpanan':r?rangeText(r)+' · '+r.days+' hari':'Tanggal belum terbaca',label);
       fields.push([i,name,field]);
     }
     actions('Perbarui sumber jadwal',()=>{
@@ -258,7 +278,11 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
         const link='https://docs.google.com/spreadsheets/d/'+id+'/edit?gid='+gid;
         if(link!==old)links.push([i,old,link]);
       }
-      if(!links.length)throw Error('Belum ada tautan yang berubah.');
+      const value=toggle.checked?{start:start.value,end:end.value}:null;
+      if(value&&(!value.start||!value.end||value.start>value.end||Date.parse(value.end)-Date.parse(value.start)>366*86400000))
+        throw Error('Periksa tanggal awal dan akhir TOD (selisih maksimal 366 hari).');
+      if(!same(value,originalPeriod))return {links,period:{old:originalPeriod,value}};
+      if(!links.length&&!staged)throw Error('Belum ada tautan atau periode yang berubah.');
       return {links};
     });
   }

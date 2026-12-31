@@ -1,3 +1,4 @@
+import {detectPeriod} from './period.mjs';
 const norm=s=>String(s??'').trim().toLowerCase().replace(/^dr\.\s*/,'').replace(/[^a-z0-9]/g,'');
 const pad=x=>String(x).padStart(2,'0');
 const months='jan feb mar apr mei jun jul agu sep okt nov des'.split(' ');
@@ -62,7 +63,13 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
     warnings.push('Periksa nama '+s+' (sumber '+i+')');return '?'+s;
   }
   // Combine all available calendars, even when there is no recap or junior grid.
-  const first=period.archiveStart, start=period.start, dates=new Map(),junior={};
+  const detected=detectPeriod(t,period,prev,failed,warnings);
+  t=detected.tables;
+  const tod=detected.tod;
+  const first=period.archiveStart,start=tod.start,dates=new Map(),junior={};
+  const allowed=d=>!tod.override||(d>=start&&d<=tod.end);
+  const keep=(i,d)=>d<start||!allowed(d)||failed.has(i)||
+    (tod.ranges[i]&&(d<tod.ranges[i].start||d>tod.ranges[i].end));
   const add=id=>{
     const d=id.slice(0,10);
     if(d<first||!d)return;
@@ -72,7 +79,7 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
   const recapDate=sourceDates(year+'-11-01');
   for(const row of (t[0]||[]).slice(2)){
     const d=recapDate(row[0]);
-    if(!d||d<first)continue;
+    if(!d||d<first||!allowed(d))continue;
     const id=d+(/pagi/i.test(row[1])?'P':/malam/i.test(row[1])?'M':'W');
     if(manual[id]){warnings.push('Shift ganda di rekap '+id);continue}
     add(id);manual[id]=[];
@@ -85,26 +92,21 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
   }
   const sourceOf={};
   for(const [index,[col,map]] of Object.entries(mapping)){
-    const i=+index,groups={},parse=sourceDates(start);
+    const i=+index,groups={};
     for(const j of Object.values(map))sourceOf[j]=i;
     let prior='';
     for(const row of t[i]||[]){
       const hint=String(row[i===5||i===7||i===6?2:1]||'').trim();
       if(/\(TG\)/i.test(hint))continue;
-      let d=parse(row[col]);
+      let d=/^\d{4}-\d\d-\d\d$/.test(row[col])?row[col]:'';
       const shift=/\bpagi\b/i.test(hint)||/^P$/i.test(hint)?'P':/\bmalam\b/i.test(hint)||/^M$/i.test(hint)?'M':'';
       if(!d&&!row[col]&&shift==='M')d=prior;
-      if(i===6&&/^2026-01-0[123]$/.test(d)&&(prior==='2026-12-31'||prior.startsWith('2027-01-'))){
-        const corrected=d.replace('2026','2027');
-        const expected=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][new Date(corrected).getUTCDay()];
-        if(row[1]?.trim()===expected)d=corrected;
-      }
       if(!d)continue;
       prior=d;
-      if(d<first)continue;
+      if(d<first||!allowed(d))continue;
       (groups[d]??=[]).push({row,shift});
     }
-    if(t[i]?.length&&!Object.keys(groups).length){warnings.push('Tanggal tidak terbaca · sumber '+i);failed.add(i)}
+    if(t[i]?.length&&!tod.ranges[i]){warnings.push('Tanggal tidak terbaca · sumber '+i);failed.add(i)}
     for(const [d,list] of Object.entries(groups)){
       if(list.length>2){warnings.push('Tanggal ganda '+d+' · sumber '+i);continue}
       list.forEach(({row,shift},k)=>{
@@ -114,16 +116,9 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
       });
     }
   }
-  const grid=t[1]||[],parseMonth=sourceDates(start);
-  let prefix='';
-  (grid[1]||[]).forEach((label,c)=>{
-    const header=String(grid[0]?.[c]||'').trim();
-    if(month(header))prefix=parseMonth('1 '+header).slice(0,8);
-    const x=String(label).trim().match(/^(\d{1,2})\s*([PM]?)$/i);
-    if(!x||!prefix)return;
-    const d=date(prefix+pad(x[1]),year);
-    if(!d||d<first)return;
-    const id=d+(x[2].toUpperCase()||'W');
+  const grid=t[1]||[];
+  (grid[1]||[]).forEach((id,c)=>{
+    if(!id||id.slice(0,10)<first||!allowed(id.slice(0,10)))return;
     add(id);
     const group=junior[id]={};
     for(const r of grid.slice(2)){
@@ -134,15 +129,17 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
       if(k&&!k.startsWith('?'))(group[pos]??=[]).push(k);
     }
   });
-  if(grid.length&&!Object.keys(junior).length){warnings.push('Tanggal ikutan tidak terbaca');failed.add(1)}
+  if(grid.length&&!tod.ranges[1]){warnings.push('Tanggal ikutan tidak terbaca');failed.add(1)}
   // Preserve the archive and published manual corrections. Empty placeholder days
   // may change from weekday to split shifts when a holiday roster arrives.
   const existing=Object.keys(prev.rows||{});
   for(const id of existing){
     const d=id.slice(0,10);
+    if(d>tod.end&&!Object.keys(prev.admin||{}).some(k=>k.startsWith(id+'/'))&&
+       !Object.entries(prev.rows[id]).some(([k,v])=>k==='j'?Object.keys(v).length:v))continue;
     if(d<start||!dates.has(d)||Object.keys(prev.admin||{}).some(k=>k.startsWith(id+'/')))add(id);
   }
-  const end=[period.end,...dates.keys()].sort().at(-1);
+  const end=tod.end;
   if(Date.parse(end)-Date.parse(start)>366*86400000)throw Error('Periksa tahun dan periode TOD');
   for(let ms=Date.parse(start);ms<=Date.parse(end);ms+=86400000){
     const d=new Date(ms).toISOString().slice(0,10);
@@ -169,7 +166,7 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
       const pinned=m&&(notes[key]||(!before&&o&&m!==o)||(before&&last!==m)||prev.locks?.[key]);
       if(pinned)locks[key]=true;
       const edit=prev.admin?.[key];
-      if(!edit&&before&&o===undefined&&(id.slice(0,10)<start||failed.has(sourceOf[j]))&&before[j]!==undefined){
+      if(!edit&&before&&o===undefined&&keep(sourceOf[j],id.slice(0,10))&&before[j]!==undefined){
         out[j]=before[j];
         if(prev.notes?.[key])notes[key]=prev.notes[key];
         if(prev.locks?.[key])locks[key]=true;
@@ -190,7 +187,7 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
       out[j]=v;
       if(before&&before[j]!==undefined&&before[j]!==v)changes.push([id,positions[j],label(before[j]),label(v),notes[key]||'']);
     }
-    out.j=junior[id]??((id.slice(0,10)<start||failed.has(1))?structuredClone(before?.j||{}):{});
+    out.j=junior[id]??(keep(1,id.slice(0,10))?structuredClone(before?.j||{}):{});
     for(const [key,edit] of Object.entries(prev.admin||{})){
       if(!key.startsWith(id+'/j/'))continue;
       const code=key.split('/')[2];
@@ -206,7 +203,7 @@ function schedule(t,p,year,prev,now,period,failed=new Set()){
   if(!Object.keys(rows).length)throw Error('Rentang jadwal tidak lengkap');
   const day=stamp=>new Date(Date.parse(stamp)+25200000).toISOString().slice(0,10);
   const swaps=changes.filter(c=>c[4]);
-  return {rows,manual,locks,notes,checked:now,updated:(changes.length||Object.keys(rows).some(id=>!prev.rows?.[id]))?now:prev.updated||now,
+  return {tod,rows,manual,locks,notes,checked:now,updated:(changes.length||Object.keys(rows).some(id=>!prev.rows?.[id]))?now:prev.updated||now,
     changes:changes.length?changes:prev.changes||[],day:day(now),swaps:[...(prev.day===day(now)?prev.swaps:[]),...swaps],warnings:[...new Set(warnings)]};
 }
 

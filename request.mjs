@@ -1,3 +1,4 @@
+import {validWindow} from './period.mjs';
 // The sender comes from GitHub's event, never from the submitted JSON.
 // GitHub requires repository write access to dispatch this workflow.
 // Cross-check the runner identity independently of the editable batch.
@@ -27,12 +28,19 @@ export function applyRequest(event,data,config,runner=process.env){
   data.admin=draft.admin||{};
   data.lastBatch=nonce;
   config.sources=cfg.sources;
+  if(cfg.period)config.period=cfg.period;
   return {links,refresh,items:pending};
 }
 function applyItem(req,data,config){
   function check(ok,reason){if(!ok)throw Error(reason)}
   if(req.links){
-    check(Array.isArray(req.links)&&req.links.length>=1&&req.links.length<=7,'Jumlah sumber tidak valid');
+    check(Array.isArray(req.links)&&(req.links.length>=1||req.period)&&req.links.length<=7,'Jumlah sumber tidak valid');
+    if(req.period){
+      const {old,value}=req.period;
+      check(config.period&&JSON.stringify(old)===JSON.stringify(config.period.override??null),'Muat ulang periode TOD');
+      check(validWindow(value)&&(!value||value.start>=config.period.archiveStart),'Periode TOD tidak valid');
+      config.period.override=value?{start:value.start,end:value.end}:null;
+    }
     for(const [i,old,url] of req.links){
       check([1,2,3,4,5,6,7].includes(i)&&old===config.sources[i].url,'Muat ulang daftar sumber');
       check(url===''||typeof url==='string'&&/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{15,100}\/edit\?gid=\d{1,12}$/.test(url),'URL sheet tidak valid');
@@ -115,7 +123,8 @@ export function recordHistory(data,before,config,change,positions,now,actor){
   }
   const added=Object.keys(data.rows).filter(id=>!Object.hasOwn(before.rows,id));
   const removed=Object.keys(before.rows).filter(id=>!Object.hasOwn(data.rows,id));
-  if(changes.length||links.length||resets.length||added.length||removed.length){
-    data.history.unshift({at:now,by:actor,changes,links,resets,added,removed});
+  const period=change?.items?.find(item=>item.links&&item.period)?.period;
+  if(period||changes.length||links.length||resets.length||added.length||removed.length){
+    data.history.unshift({at:now,by:actor,changes,links,resets,added,removed,...(period?{period}:{})});
   }
 }

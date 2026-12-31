@@ -56,3 +56,14 @@ if(!conflict||copy.lastBatch!==data.lastBatch)throw Error('Stale batch overwrote
 const cleared=structuredClone(config);
 applyRequest(event([{links:[[1,'old','']]}]),{...structuredClone(data),lastBatch:null},cleared);
 if(cleared.sources[1].url!=='')throw Error('Cannot clear source');
+
+const cfg={sources:[],period:{archiveStart:'2026-11-20'}};
+const setPeriod=(old,value)=>applyRequest(event([{links:[],period:{old,value}}]),{},cfg);
+const bounds={start:'2027-03-04',end:'2027-05-03'};
+if(!setPeriod(null,bounds).refresh||cfg.period.override.end!==bounds.end)throw Error('TOD not saved');
+for(const [old,value] of [[null,null],[bounds,{...bounds,start:'2027-02-29'}],[bounds,{...bounds,end:'2027-01-01'}]]){
+  let rejected=false;
+  try{setPeriod(old,value)}catch{rejected=true}
+  if(!rejected)throw Error('Invalid TOD accepted');
+}
+if(!setPeriod(bounds,null).links||cfg.period.override!==null)throw Error('Auto TOD not restored');

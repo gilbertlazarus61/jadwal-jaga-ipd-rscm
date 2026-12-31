@@ -48,7 +48,7 @@ jobs:
       - id: calendar
         name: Periksa periode TOD
         run: |
-          node -e "const p=require('./sources.json').period,d=require('./data.json'); console.log('extend='+!Object.keys(d.rows).some(id=>id.startsWith(p.end)))" >> "$GITHUB_OUTPUT"
+          node -e "const d=require('./data.json'); console.log('extend='+!d.tod)" >> "$GITHUB_OUTPUT"
       - name: Sinkronisasi
         if: (github.event_name != 'push' && (inputs.batch || inputs.mode != 'deploy')) || (github.event_name == 'push' && steps.calendar.outputs.extend == 'true')
         env:
