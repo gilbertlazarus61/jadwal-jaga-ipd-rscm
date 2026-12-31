@@ -8,7 +8,7 @@ const fmt=(d,options)=>new Date(d).toLocaleString('id-ID',{timeZone:'Asia/Jakart
 const stamp=d=>fmt(d,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})+' WIB';
 const full=id=>fmt(id.slice(0,10),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const times={W:'14.00–07.00',P:'Pagi 07.00–19.00',M:'Malam 19.00–07.00'};
-const pos=['COW','Ruang 1','Ruang 2','Ruang 3','Ruang 5','Ruang 6','Ruang 7','Ruang 8','IGD 1','IGD 2R','IGD 2B','IGD 3','IGD 4','IGD 7','IGD 8'];
+const pos=['COW','Ruang 1','Ruang 2','Ruang 3','Ruang 5','Ruang 6','Ruang 7','Ruang 8','IGD 1','IGD 2R','IGD 2B','IGD 3','IGD 4','IGD 7','IGD 8','IMET 1','IMET 2'];
 // Upstream columns 13 and 14 are Resus and Boarding respectively.
 // Keep roster and exchange keys intact; display the corresponding IGD unit.
 const displayRole={'Ruang 5':'Ruang 5 · Zona A','Ruang 6':'Ruang 6 · Zona C','Ruang 7':'Ruang 7 · Zona B','Ruang 8':'Ruang 8 · Zona B','IGD 7':'IGD 7 · R','IGD 8':'IGD 8 · B'};
@@ -124,7 +124,7 @@ async function start(){
     return '<article class="'+(elapsed(id)?'past':'')+'" id="d'+id+'"><div class="head"><h2>'+full(id)+'</h2>'+(isToday?'<span class="tag">Hari ini</span>':'')+(elapsed(id)?'<span class="done">Selesai</span>':'')+(role?'<span class="tag personal">Saya · '+esc(show(role))+'</span>':'')+'<span class="time">'+times[id.at(-1)]+' WIB</span></div><div class="grid">'+
       team('Bangsal',[0,1,2,3,4,5,6,7],junior('Ikutan Ruang 5',/^7A$/,'7A · Zona A')+junior('Ikutan Ruang 6',/^7C$/,'7C · Zona C')+junior('Ikutan Ruang 7/8',/^7B$/,'7B · Zona B'))+
       team('IGD',[0,8,9,10,11,12,13,14],junior('Ikutan IGD R',/^R/,'Resus')+junior('Ikutan IGD B',/^B/,'Boarding')+(Object.keys(r.j).some(k=>k.startsWith('TG'))?junior('Ikutan TG',/^TG/,'Zona A/B/C'):''))+
-      '</div></article>';
+      '</div><div class="imetPair">'+senior(15)+senior(16)+'</div></article>';
   }
   function mark(id){
     if(!id||id===active||!$('b'+id))return;
@@ -189,7 +189,7 @@ async function start(){
   input.onblur=()=>{if(selected)input.value=label(selected)};
   input.onfocus=()=>{input.select();suggest()};
   const footer=[[6, 'CoW'],[2,'Jaga 1'],[3,'Jaga 2'],[4,'Jaga 3'],[7,'Jaga IMET'],[5,'Tahap 1'],[1,'Jaga Ikutan'],[8,'Kontak & Panggilan']];
-  const renderRefs=()=>$('refs').innerHTML=footer.map(([i,title])=>'<a href="'+esc(sources[i].url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' ↗</a>').join('');
+  const renderRefs=()=>$('refs').innerHTML=footer.map(([i,title])=>!sources[i].url?'<span>'+esc(title)+' · '+(i===1?'Tidak ada':'Belum ada data')+'</span>':'<a href="'+esc(sources[i].url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' ↗</a>').join('');
   renderRefs();
   $('sync').textContent='Jadwal diperiksa '+stamp(data.checked)+' · Kontak diperiksa '+stamp(data.contactsAt)+' · '+Object.keys(rows).length+' shift';
   suggest();announce();tick();setInterval(tick,1000);render();

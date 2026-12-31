@@ -52,3 +52,7 @@ copy.rows[id][0]='';
 let conflict=false;
 try{applyRequest(stale,copy,structuredClone(config))}catch(e){conflict=e.message.includes('Konflik '+id+' CoW')}
 if(!conflict||copy.lastBatch!==data.lastBatch)throw Error('Stale batch overwrote newer assignment');
+
+const cleared=structuredClone(config);
+applyRequest(event([{links:[[1,'old','']]}]),{...structuredClone(data),lastBatch:null},cleared);
+if(cleared.sources[1].url!=='')throw Error('Cannot clear source');

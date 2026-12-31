@@ -35,14 +35,14 @@ function applyItem(req,data,config){
     check(Array.isArray(req.links)&&req.links.length>=1&&req.links.length<=7,'Jumlah sumber tidak valid');
     for(const [i,old,url] of req.links){
       check([1,2,3,4,5,6,7].includes(i)&&old===config.sources[i].url,'Muat ulang daftar sumber');
-      check(typeof url==='string'&&/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{15,100}\/edit\?gid=\d{1,12}$/.test(url),'URL sheet tidak valid');
+      check(url===''||typeof url==='string'&&/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{15,100}\/edit\?gid=\d{1,12}$/.test(url),'URL sheet tidak valid');
       config.sources[i].url=url;
     }
     return 'links';
   }
   const {id,slot,person,old,reset}=req;
   check(typeof id==='string'&&Object.hasOwn(data.rows,id),'Tanggal tidak valid');
-  const row=data.rows[id], senior=Number.isInteger(slot)&&slot>=0&&slot<15;
+  const row=data.rows[id], senior=Number.isInteger(slot)&&slot>=0&&slot<17;
   check(senior||(typeof slot==='string'&&/^(7[ABC]|[RB][12]|TG[ABC])$/.test(slot)),'Pos tidak valid');
   const key=id+'/'+(senior?slot:'j/'+slot);
   const current=senior?row[slot]:(row.j[slot]||[]);
@@ -53,7 +53,7 @@ function applyItem(req,data,config){
   }
   if(!same(current,old)){
     const describe=v=>(Array.isArray(v)?v:[v]).map(k=>data.p[k]?.[0]||'–').join(', ')||'–';
-    const role=senior?['CoW','Ruang 1','Ruang 2','Ruang 3','Ruang 5','Ruang 6','Ruang 7','Ruang 8','IGD 1','IGD 2R','IGD 2B','IGD 3','IGD 4','IGD 7','IGD 8'][slot]:slot;
+    const role=senior?['CoW','Ruang 1','Ruang 2','Ruang 3','Ruang 5','Ruang 6','Ruang 7','Ruang 8','IGD 1','IGD 2R','IGD 2B','IGD 3','IGD 4','IGD 7','IGD 8','IMET 1','IMET 2'][slot]:slot;
     throw Error('Konflik '+id+' '+role+' | awal '+describe(old)+' | sekarang '+describe(current)+' | tujuan '+(reset?'sumber':describe(person))+'. Buka Tinjau di admin.');
   }
   data.admin??={};

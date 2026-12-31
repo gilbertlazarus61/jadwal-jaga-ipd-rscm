@@ -2,7 +2,7 @@
 export function replacement(data,r){
   if(!r||typeof r.id!=='string'||!Object.hasOwn(data.rows,r.id))return;
   const {id,slot,old,next}=r,row=data.rows[id];
-  const senior=Number.isInteger(slot)&&slot>=0&&slot<15;
+  const senior=Number.isInteger(slot)&&slot>=0&&slot<17;
   if(!senior&&!(typeof slot==='string'&&/^(7[ABC]|[RB][12]|TG[ABC])$/.test(slot)))return;
   const valid=k=>typeof k==='string'&&Object.hasOwn(data.p,k);
   if(!valid(old)||!valid(next)||old===next||!/^62\d{8,14}$/.test(data.p[next][4]))return;

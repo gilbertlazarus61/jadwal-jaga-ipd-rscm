@@ -44,8 +44,13 @@ jobs:
       - run: node test-admin.mjs
       - run: node test-bulk.mjs
       - run: node test-proposal.mjs
+      - run: node test-calendar.mjs
+      - id: calendar
+        name: Periksa periode TOD
+        run: |
+          node -e "const p=require('./sources.json').period,d=require('./data.json'); console.log('extend='+!Object.keys(d.rows).some(id=>id.startsWith(p.end)))" >> "$GITHUB_OUTPUT"
       - name: Sinkronisasi
-        if: github.event_name != 'push' && (inputs.batch || inputs.mode != 'deploy')
+        if: (github.event_name != 'push' && (inputs.batch || inputs.mode != 'deploy')) || (github.event_name == 'push' && steps.calendar.outputs.extend == 'true')
         env:
           QUEUE_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.batch && 'admin' || inputs.mode || (github.event.schedule == '4 2 * * 0' && 'kontak' || 'jadwal') }}

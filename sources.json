@@ -46,5 +46,10 @@
       "url": "https://docs.google.com/spreadsheets/d/1A_xrnqPa-LSlvX5giV-VycOT5uS8JVDfUdQLSMOracs/edit?gid=0",
       "tab": "Sheet1"
     }
-  ]
+  ],
+  "period": {
+    "archiveStart": "2026-11-20",
+    "start": "2027-01-04",
+    "end": "2027-03-03"
+  }
 }

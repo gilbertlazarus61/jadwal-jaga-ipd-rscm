@@ -12,8 +12,9 @@ Penomoran di website mengikuti lokasi. IGD 7 · R adalah Resus (kolom D Tahap 1 
 
 - Jadwal diperiksa setiap hari pukul 00.03 dan 18.03 WIB. Kontak diperiksa setiap Minggu pukul 09.04 WIB. Waktu mulai aktual bergantung pada antrean GitHub.
 - Untuk menjalankan sekarang buka **Actions → Jadwal IPD → Run workflow**, pilih main dan mode jadwal, kontak, semua, atau deploy. Mode deploy menerbitkan data tersimpan tanpa mengunduh ulang.
-- Untuk mengganti sumber buka [sources.json](sources.json), klik pensil dan ganti url lengkap termasuk **gid tab** dan nama tab di **tab**. Pertahankan urutan sumber dan kolom. Commit ke main kemudian jalankan mode semua. Tautan di bawah halaman memakai konfigurasi yang sama. IMET hanya menjadi referensi.
-- Tahun di year dipakai untuk label tanpa tahun. Tanggal awal mengikuti tab Jadwal Jaga milik Dika. Setelah tanggal akhir rekap, tanggal dan shift otomatis mengikuti sumber Jaga 1–3 dan Tahap 1. Pos senior kosong ditandai “Belum ada data” dan pos ikutan kosong ditandai “Tidak ada”. Saat berganti periode, sesuaikan tahun, rentang rekap dan sumber bersama-sama. Untuk perubahan struktur sesuaikan mapping, aliases dan pengurai junior di sync.mjs. Pengaman menolak pemotongan besar rentang atau kontak. Lakukan migrasi periode baru secara terpisah bila rentangnya lebih pendek.
+- Untuk mengganti sumber buka [sources.json](sources.json), klik pensil dan ganti url lengkap termasuk **gid tab** dan nama tab di **tab**. Pertahankan urutan sumber dan kolom. Commit ke main kemudian jalankan mode semua. Tautan di bawah halaman memakai konfigurasi yang sama.
+- Kalender mempertahankan arsip sejak 20 November 2026 dan mengisi setiap hari pada 4 Januari–3 Maret 2027 meski semua link jadwal kosong. Tanggal setelah periode itu otomatis ditambahkan dari Sheet. Tanggal tanpa tahun menggunakan periode TOD sebagai acuan. Untuk perubahan kalender tanpa Sheet, sesuaikan period.start dan period.end di sources.json.
+- Shift mengikuti sumber. Hari yang belum memiliki jadwal memakai satu shift Senin–Jumat dan dua shift Sabtu–Minggu. Jika sumber belum diisi, Ikutan menampilkan “Tidak ada” dan pos senior menampilkan “Belum ada data”. Koreksi admin tetap diprioritaskan. Kalau unduhan sementara gagal, data sebelumnya dipertahankan dan admin menerima peringatan.
 - Google Sheets harus dapat dibaca runner tanpa login. Bila pengunduhan atau validasi gagal, lihat log Actions. Situs tetap memakai versi terakhir yang berhasil diterbitkan.
 
 ## Tukaran
@@ -30,7 +31,7 @@ Node.js 22 tanpa dependensi tambahan. Jalankan `node sync.mjs semua` untuk memba
 
 Buka [admin](https://gilbertlazarus61.github.io/jadwal-jaga-ipd-rscm/admin/). Klik baris petugas, pilih nama dari direktori, lalu periksa tautan WhatsApp. Untuk ikutan dengan beberapa orang, pilih petugas lama atau tambah petugas. Koreksi manual dipertahankan saat sinkronisasi hingga Anda mencentang **Kembali ke sumber** dan mengajukan ulang.
 
-Tombol **Link Sheet** menampilkan tujuh sumber. Salin URL dari tab yang benar beserta gid. Gunakan format kolom yang sama. IMET hanya ditautkan sebagai referensi. Jangan menyertakan token, PIN, data pasien, atau tautan rahasia.
+Tombol **Link Sheet** menampilkan tujuh sumber. Salin URL dari tab yang benar beserta gid. Gunakan format kolom yang sama. Kosongkan URL bila belum tersedia. IMET memakai tanggal kolom B, hari dan shift C, serta IMET 1 dan 2 di D dan E. Jangan menyertakan token, PIN, data pasien, atau tautan rahasia.
 
 **Terapkan** langsung menampilkan nama dan WhatsApp baru di tab admin. Ulangi untuk pos lain. Edit berulang pada pos yang sama digabung. Panel kanan bawah menyediakan **Tinjau**, **Urungkan** untuk membuang draf pos terakhir, dan **Save changes** untuk menerbitkan semuanya sekaligus. Draf bertahan saat tab dimuat ulang. Data dari tautan baru dan **Kembali ke sumber** diambil saat menyimpan.
 

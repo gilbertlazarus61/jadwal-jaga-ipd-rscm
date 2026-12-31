@@ -15,7 +15,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
       ?'<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+title+'</a>':title;
     byId('historyList').innerHTML=log.map(entry=>{
       const items=entry.changes.map(([id,role,a,b,note])=>esc(shift(id)+' · '+show(role)+' — '+a+' → '+b+(note?' '+noteText(note):'')));
-      for(const [name,old,url] of entry.links||[])items.push(esc(name)+' · '+source(old,'Sheet lama')+' → '+source(url,'Sheet baru'));
+      for(const [name,old,url] of entry.links||[])items.push(esc(name)+' · '+source(old,'Sheet lama')+' → '+(url?source(url,'Sheet baru'):'Tanpa tautan'));
       for(const [id,role] of entry.resets||[])items.push(esc(shift(id)+' · '+show(role)+' kembali ke sumber'));
       for(const id of entry.added||[])items.push(esc('Shift ditambahkan · '+shift(id)));
       for(const id of entry.removed||[])items.push(esc('Shift dihapus · '+shift(id)));
@@ -119,7 +119,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
       if(r.links){
         total+=r.links.length;
         for(const [i,old,url] of r.links){
-          if(urls[i]!==old||!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{15,100}\/edit\?gid=\d{1,12}$/.test(url)){conflict=true;continue}
+          if(urls[i]!==old||url!==''&&!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]{15,100}\/edit\?gid=\d{1,12}$/.test(url)){conflict=true;continue}
           sources[i].url=url;
         }
         continue;
@@ -146,7 +146,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
     for(const [key,r] of drafts){
       const card=node('div','');card.className='draftItem';
       if(r.links){
-        for(const [i,,url] of r.links)node('p',sources[i].label+' → '+url,card);
+        for(const [i,,url] of r.links)node('p',sources[i].label+' → '+(url||'Tanpa tautan'),card);
       }else{
         node('strong',full(r.id)+' · '+times[r.id.at(-1)]+' · '+(typeof r.slot==='number'?show(pos[r.slot]):r.slot),card);
         node('p',describe(r.old)+' → '+(r.reset?'Kembali ke sumber saat disimpan':describe(r.person)),card);
@@ -238,11 +238,11 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
   }
   function sourcesDialog(){
     open('Sumber jadwal');
-    node('p','Tempel tautan tab Google Sheets yang dapat dibaca publik. Jika gid tidak ada, tab pertama digunakan. Pertahankan susunan kolom.');
+    node('p','Tempel tautan tab Google Sheets yang dapat dibaca publik. Jika gid tidak ada, tab pertama digunakan. Kosongkan link yang belum ada. Pertahankan susunan kolom. Tanggal mengikuti Sheet dan periode TOD.');
     const fields=[];
     for(const [i,name] of [[6,'CoW'],[2,'Jaga 1'],[3,'Jaga 2'],[4,'Jaga 3'],[7,'Jaga IMET'],[5,'Tahap 1'],[1,'Ikutan']]){
       const label=node('label',name),field=node('input','',label);
-      field.type='url';field.value=sources[i].url;
+      field.type='url';field.value=sources[i].url;field.placeholder='Belum ada link';
       fields.push([i,name,field]);
     }
     actions('Perbarui sumber jadwal',()=>{
@@ -250,6 +250,7 @@ export function setup({data,sources,pos,show,full,times,waUrl,assignment,refresh
       for(const [i,name,field] of fields){
         const old=sources[i].url;
         if(old===field.value.trim())continue;
+        if(!field.value.trim()){links.push([i,old,'']);continue}
         const url=new URL(field.value.trim());
         const id=url.pathname.match(/^\/spreadsheets\/d\/([\w-]{15,100})(?:\/|$)/)?.[1];
         const gid=new URLSearchParams(url.hash.slice(1)).get('gid')??url.searchParams.get('gid')??'0';
